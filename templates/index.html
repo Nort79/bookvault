@@ -1,0 +1,184 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BookVault - Personal Virtual Library</title>
+<style>
+  :root { --bg:#f1f5f9; --side:#fff; --card:#fff; --txt:#0f172a; --mut:#64748b; --brd:#e2e8f0; --acc:#2563eb; --soft:#eff6ff; }
+  [data-theme="dark"] { --bg:#0b1120; --side:#111827; --card:#1e293b; --txt:#f8fafc; --mut:#94a3b8; --brd:#334155; --acc:#3b82f6; --soft:#1e3a8a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); display:flex; min-height:100vh; }
+  aside { width:250px; background:var(--side); border-right:1px solid var(--brd); padding:1.2rem 0.9rem; display:flex; flex-direction:column; gap:1.2rem; position:sticky; top:0; height:100vh; overflow-y:auto; flex-shrink:0; }
+  .logo { font-size:1.3rem; font-weight:800; padding:0 0.5rem; }
+  .nav-sec h3 { font-size:0.7rem; text-transform:uppercase; color:var(--mut); margin-bottom:0.4rem; padding:0 0.6rem; }
+  .nav-item { display:flex; justify-content:space-between; padding:0.45rem 0.7rem; border-radius:8px; cursor:pointer; font-size:0.88rem; }
+  .nav-item:hover { background:var(--bg); }
+  .nav-item.active { background:var(--soft); color:var(--acc); font-weight:600; }
+  .badge { font-size:0.72rem; background:var(--bg); color:var(--mut); padding:1px 7px; border-radius:99px; }
+  .main { flex-grow:1; display:flex; flex-direction:column; min-width:0; }
+  header { background:var(--side); border-bottom:1px solid var(--brd); padding:0.9rem 1.8rem; display:flex; gap:1rem; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:10; }
+  header input { width:100%; max-width:400px; padding:0.55rem 0.9rem; border-radius:9px; border:1px solid var(--brd); background:var(--bg); color:var(--txt); }
+  .btn { padding:0.5rem 0.95rem; border-radius:8px; border:1px solid var(--brd); background:var(--card); color:var(--txt); font-weight:600; cursor:pointer; }
+  .btn-p { background:var(--acc); color:#fff; border:none; }
+  .wrap { padding:1.5rem 1.8rem; max-width:1380px; width:100%; margin:0 auto; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1rem; margin-bottom:1.4rem; }
+  .scard { background:var(--card); border:1px solid var(--brd); border-radius:11px; padding:0.9rem 1.1rem; }
+  .scard .num { font-size:1.4rem; font-weight:800; }
+  .scard .lbl { font-size:0.78rem; color:var(--mut); }
+  .dz { border:2px dashed var(--brd); background:var(--card); border-radius:11px; padding:1.1rem; text-align:center; margin-bottom:1.5rem; display:none; }
+  .dz.open { display:block; }
+  .dz input { padding:0.4rem 0.7rem; border-radius:7px; border:1px solid var(--brd); background:var(--bg); color:var(--txt); margin:0.4rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1.3rem; }
+  .card { background:var(--card); border:1px solid var(--brd); border-radius:11px; overflow:hidden; display:flex; flex-direction:column; transition:transform .2s; }
+  .card:hover { transform:translateY(-3px); }
+  .cwrap { position:relative; aspect-ratio:2/3; background:#1e293b; }
+  .cwrap img { width:100%; height:100%; object-fit:cover; }
+  .pill { position:absolute; top:8px; left:8px; font-size:0.68rem; font-weight:700; padding:3px 7px; border-radius:5px; background:rgba(15,23,42,.82); color:#fff; }
+  .ebtn { position:absolute; top:8px; right:8px; background:rgba(15,23,42,.82); color:#fff; border:none; border-radius:5px; padding:3px 8px; cursor:pointer; font-size:0.75rem; }
+  .cbody { padding:0.85rem; display:flex; flex-direction:column; flex-grow:1; }
+  .genre { font-size:0.7rem; color:var(--acc); font-weight:700; text-transform:uppercase; }
+  .title { font-size:0.95rem; font-weight:700; margin:0.2rem 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .author { font-size:0.8rem; color:var(--mut); margin-bottom:0.35rem; }
+  .stars { color:#f59e0b; font-size:0.85rem; margin-bottom:0.6rem; }
+  .fmts { margin-top:auto; display:flex; flex-wrap:wrap; gap:0.3rem; }
+  .flink { text-decoration:none; font-size:0.7rem; font-weight:700; padding:3px 7px; border-radius:5px; color:#fff; background:#475569; }
+  .fmt-PDF { background:#dc2626; } .fmt-EPUB { background:#16a34a; } .fmt-MOBI { background:#d97706; } .fmt-DOCX { background:#2563eb; }
+  .mb { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:50; padding:1rem; }
+  .mb.open { display:flex; }
+  .modal { background:var(--card); border:1px solid var(--brd); border-radius:12px; max-width:480px; width:100%; padding:1.3rem; display:flex; flex-direction:column; gap:0.75rem; max-height:90vh; overflow-y:auto; }
+  .modal label { font-size:0.78rem; font-weight:600; color:var(--mut); display:block; margin-bottom:2px; }
+  .modal input, .modal select, .modal textarea { width:100%; padding:0.5rem; border-radius:7px; border:1px solid var(--brd); background:var(--bg); color:var(--txt); }
+  @media(max-width:800px){ aside{display:none;} }
+</style>
+</head>
+<body>
+<aside>
+  <div class="logo">BookVault</div>
+  <div class="nav-sec"><h3>Library</h3>
+    <div class="nav-item active" onclick="setF('all','',this)"><span>All Books</span><span class="badge" id="cAll">0</span></div>
+    <div class="nav-item" onclick="setF('status','Reading',this)"><span>Reading</span><span class="badge" id="cRead">0</span></div>
+    <div class="nav-item" onclick="setF('status','Finished',this)"><span>Finished</span><span class="badge" id="cFin">0</span></div>
+    <div class="nav-item" onclick="setF('status','Unread',this)"><span>To Read</span><span class="badge" id="cUnr">0</span></div>
+  </div>
+  <div class="nav-sec"><h3>Formats</h3><div id="fNav"></div></div>
+  <div class="nav-sec"><h3>Genres</h3><div id="gNav"></div></div>
+  <div class="nav-sec"><h3>Authors</h3><div id="aNav"></div></div>
+</aside>
+<div class="main">
+  <header>
+    <input type="text" id="q" placeholder="Search title, author, genre or notes..." oninput="render()">
+    <div>
+      <button class="btn btn-p" onclick="document.getElementById('dz').classList.toggle('open')">+ Upload Books</button>
+      <button class="btn" id="tBtn" onclick="toggleTheme()">Dark Mode</button>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="dz" id="dz">
+      <p><strong>Drag & drop eBooks here</strong> (.pdf, .epub, .mobi, .docx)</p>
+      <input type="text" id="uGenre" value="General" placeholder="Genre">
+      <input type="file" id="fIn" multiple accept=".pdf,.epub,.mobi,.docx">
+      <button class="btn btn-p" onclick="upSel()">Upload</button>
+    </div>
+    <div class="stats">
+      <div class="scard"><div class="num" id="sB">0</div><div class="lbl">Unique Titles</div></div>
+      <div class="scard"><div class="num" id="sA">0</div><div class="lbl">Authors</div></div>
+      <div class="scard"><div class="num" id="sG">0</div><div class="lbl">Genres</div></div>
+      <div class="scard"><div class="num" id="sF">0</div><div class="lbl">Completed</div></div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+<div class="mb" id="modal">
+  <div class="modal">
+    <h3>Edit Book & Notes</h3>
+    <input type="hidden" id="eId">
+    <div><label>Title</label><input id="eTitle"></div>
+    <div><label>Author</label><input id="eAuthor"></div>
+    <div><label>Genre</label><input id="eGenre"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div><label>Status</label><select id="eStatus"><option>Unread</option><option>Reading</option><option>Finished</option></select></div>
+      <div><label>Rating</label><select id="eRating"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+    </div>
+    <div><label>Custom Cover</label><input type="file" id="eCover" accept=".jpg,.jpeg,.png,.webp"></div>
+    <div><label>Notes & Quotes</label><textarea id="eNotes" rows="3"></textarea></div>
+    <div style="display:flex;justify-content:space-between;">
+      <button class="btn" style="color:#dc2626;" onclick="delB()">Delete</button>
+      <div><button class="btn" onclick="document.getElementById('modal').classList.remove('open')">Cancel</button> <button class="btn btn-p" onclick="saveB()">Save</button></div>
+    </div>
+  </div>
+</div>
+<script>
+let books=[], filt={t:'all',v:''};
+async function load(){ books=await(await fetch('/api/books')).json(); stats(); render(); }
+function makeNav(obj, type, elId){
+  document.getElementById(elId).innerHTML = Object.entries(obj).sort().map(function(pair){
+    var k = pair[0], v = pair[1], esc = k.replace(/'/g, "\\'");
+    return '<div class="nav-item" onclick="setF(\'' + type + '\',\'' + esc + '\',this)"><span>' + k + '</span><span class="badge">' + v + '</span></div>';
+  }).join('');
+}
+function stats(){
+  document.getElementById('cAll').textContent=books.length;
+  document.getElementById('cRead').textContent=books.filter(b=>b.status==='Reading').length;
+  document.getElementById('cFin').textContent=books.filter(b=>b.status==='Finished').length;
+  document.getElementById('cUnr').textContent=books.filter(b=>b.status==='Unread').length;
+  const g={},a={},f={};
+  books.forEach(b=>{ g[b.genre]=(g[b.genre]||0)+1; a[b.author]=(a[b.author]||0)+1; b.formats.forEach(x=>f[x.ext]=(f[x.ext]||0)+1); });
+  document.getElementById('sB').textContent=books.length; document.getElementById('sA').textContent=Object.keys(a).length;
+  document.getElementById('sG').textContent=Object.keys(g).length; document.getElementById('sF').textContent=books.filter(b=>b.status==='Finished').length;
+  makeNav(g, 'genre', 'gNav'); makeNav(a, 'author', 'aNav'); makeNav(f, 'format', 'fNav');
+}
+function setF(t,v,el){ filt={t,v}; document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active')); if(el)el.classList.add('active'); render(); }
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const list=books.filter(b=>{
+    if(q && !(b.title+b.author+b.genre+(b.notes||'')).toLowerCase().includes(q)) return false;
+    if(filt.t==='status') return b.status===filt.v;
+    if(filt.t==='genre') return b.genre===filt.v;
+    if(filt.t==='author') return b.author===filt.v;
+    if(filt.t==='format') return b.formats.some(x=>x.ext===filt.v);
+    return true;
+  });
+  document.getElementById('grid').innerHTML=list.map(function(b){
+    var stars = b.rating > 0 ? '<div class="stars">' + '★'.repeat(b.rating) + '☆'.repeat(5 - b.rating) + '</div>' : '';
+    var fmts = b.formats.map(function(x){ return '<a class="flink fmt-' + x.ext + '" href="/' + x.path + '" target="_blank">' + x.ext + '</a>'; }).join('');
+    return '<div class="card"><div class="cwrap"><img src="/' + b.cover + '?t=' + Date.now() + '"><span class="pill">' + b.status + '</span><button class="ebtn" onclick="openM(' + b.id + ')">Edit</button></div><div class="cbody"><div class="genre">' + b.genre + '</div><div class="title">' + b.title + '</div><div class="author">' + b.author + '</div>' + stars + '<div class="fmts">' + fmts + '</div></div></div>';
+  }).join('');
+}
+const dz=document.getElementById('dz'); dz.ondragover=e=>e.preventDefault(); dz.ondrop=e=>{e.preventDefault();send(e.dataTransfer.files);};
+function upSel(){ const f=document.getElementById('fIn').files; if(f.length)send(f); }
+async function send(fl){
+  const fd=new FormData(); fd.append('genre',document.getElementById('uGenre').value||'General');
+  for(const f of fl) fd.append('files',f);
+  await fetch('/api/upload',{method:'POST',body:fd}); document.getElementById('fIn').value=''; load();
+}
+function openM(id){
+  const b=books.find(x=>x.id===id);
+  document.getElementById('eId').value=b.id; document.getElementById('eTitle').value=b.title;
+  document.getElementById('eAuthor').value=b.author; document.getElementById('eGenre').value=b.genre;
+  document.getElementById('eStatus').value=b.status; document.getElementById('eRating').value=b.rating;
+  document.getElementById('eNotes').value=b.notes||''; document.getElementById('eCover').value='';
+  document.getElementById('modal').classList.add('open');
+}
+async function saveB(){
+  const id=document.getElementById('eId').value, fd=new FormData();
+  ['title','author','genre','status','rating','notes'].forEach(k=>fd.append(k,document.getElementById('e'+k.toUpperCase()+k.slice(1)).value));
+  const cf=document.getElementById('eCover').files[0]; if(cf) fd.append('cover',cf);
+  await fetch('/api/books/'+id,{method:'POST',body:fd}); document.getElementById('modal').classList.remove('open'); load();
+}
+async function delB(){
+  if(!confirm('Delete?'))return;
+  await fetch('/api/books/'+document.getElementById('eId').value,{method:'DELETE'});
+  document.getElementById('modal').classList.remove('open'); load();
+}
+function toggleTheme(){
+  const n=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',n); localStorage.setItem('bv',n);
+  document.getElementById('tBtn').textContent=n==='dark'?'Light Mode':'Dark Mode';
+}
+const st=localStorage.getItem('bv')||'light'; document.documentElement.setAttribute('data-theme',st);
+document.getElementById('tBtn').textContent=st==='dark'?'Light Mode':'Dark Mode';
+load();
+</script>
+</body>
+</html>

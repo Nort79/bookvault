@@ -1,0 +1,6 @@
+flask
+pymupdf
+ebooklib
+mobi
+python-docx
+pillow
