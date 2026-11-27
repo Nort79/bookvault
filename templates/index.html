@@ -67,7 +67,7 @@
 </aside>
 <div class="main">
   <header>
-    <input type="text" id="q" placeholder="Search title, author, genre or notes..." oninput="render()">
+    <input type="text" id="q" placeholder="Search title, author, genre or notes..." oninput="shownCount=60;render()">
     <div>
       <button class="btn btn-p" onclick="document.getElementById('dz').classList.toggle('open')">+ Upload Books</button>
       <button class="btn" id="tBtn" onclick="toggleTheme()">Dark Mode</button>
@@ -86,7 +86,7 @@
       <div class="scard"><div class="num" id="sG">0</div><div class="lbl">Genres</div></div>
       <div class="scard"><div class="num" id="sF">0</div><div class="lbl">Completed</div></div>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="grid" id="grid"></div><div style="text-align:center;margin:1.5rem 0;"><button class="btn btn-p" id="moreBtn" style="display:none;" onclick="showMore()">Load More Books</button></div>
   </div>
 </div>
 <div class="mb" id="modal">
@@ -109,7 +109,7 @@
   </div>
 </div>
 <script>
-let books=[], filt={t:'all',v:''};
+let books=[], filteredList=[], shownCount=60, filt={t:'all',v:''};
 async function load(){ books=await(await fetch('/api/books')).json(); stats(); render(); }
 function makeNav(obj, type, elId){
   document.getElementById(elId).innerHTML = Object.entries(obj).sort().map(function(pair){
@@ -128,7 +128,7 @@ function stats(){
   document.getElementById('sG').textContent=Object.keys(g).length; document.getElementById('sF').textContent=books.filter(b=>b.status==='Finished').length;
   makeNav(g, 'genre', 'gNav'); makeNav(a, 'author', 'aNav'); makeNav(f, 'format', 'fNav');
 }
-function setF(t,v,el){ filt={t,v}; document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active')); if(el)el.classList.add('active'); render(); }
+function setF(t,v,el){ filt={t,v}; shownCount=60; document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active')); if(el)el.classList.add('active'); render(); }
 function render(){
   const q=document.getElementById('q').value.toLowerCase();
   const list=books.filter(b=>{
@@ -139,7 +139,7 @@ function render(){
     if(filt.t==='format') return b.formats.some(x=>x.ext===filt.v);
     return true;
   });
-  document.getElementById('grid').innerHTML=list.map(function(b){
+  filteredList=list; var slice=list.slice(0,shownCount); var mb=document.getElementById('moreBtn'); if(mb){mb.style.display=list.length>shownCount?'inline-block':'none'; mb.textContent='Load More ('+(list.length-shownCount)+' remaining)';} document.getElementById('grid').innerHTML=slice.map(function(b){
     var stars = b.rating > 0 ? '<div class="stars">' + '★'.repeat(b.rating) + '☆'.repeat(5 - b.rating) + '</div>' : '';
     var fmts = b.formats.map(function(x){ return '<a class="flink fmt-' + x.ext + '" href="/' + x.path + '" target="_blank">' + x.ext + '</a>'; }).join('');
     return '<div class="card"><div class="cwrap"><img src="/' + b.cover + '?t=' + Date.now() + '"><span class="pill">' + b.status + '</span><button class="ebtn" onclick="openM(' + b.id + ')">Edit</button></div><div class="cbody"><div class="genre">' + b.genre + '</div><div class="title">' + b.title + '</div><div class="author">' + b.author + '</div>' + stars + '<div class="fmts">' + fmts + '</div></div></div>';
@@ -171,7 +171,7 @@ async function delB(){
   await fetch('/api/books/'+document.getElementById('eId').value,{method:'DELETE'});
   document.getElementById('modal').classList.remove('open'); load();
 }
-function toggleTheme(){
+function showMore(){ shownCount+=60; render(); } function toggleTheme(){
   const n=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
   document.documentElement.setAttribute('data-theme',n); localStorage.setItem('bv',n);
   document.getElementById('tBtn').textContent=n==='dark'?'Light Mode':'Dark Mode';
@@ -182,3 +182,4 @@ load();
 </script>
 </body>
 </html>
+

@@ -61,12 +61,12 @@ def normalize_title(title: str, author: str = "") -> str:
     a = unicodedata.normalize("NFKD", author).encode("ascii", "ignore").decode("ascii").lower()
     if a and a != "unknown author":
         t = t.replace(a, " ")
-    t = re.sub(r"\b(pdf|epub|mobi|docx|retail|ed|editura|ion|creanga|bram|stoker|alexandre|dumas)\b", " ", t)
+    t = re.sub(r"\b(v\.?\s*\d+(\.\d+)*|ver\.?\s*\d+|draft|final|rev\.?\s*\d*|copy|copie|pdf|epub|mobi|docx|retail|ed|editura)\b", " ", t)
     return " ".join(re.sub(r"[^a-zA-Z0-9\s]", " ", t).split())
 def clean_filename_info(filename: str):
     raw_stem = Path(filename).stem
     stem = re.sub(r"[_\-]+", " ", raw_stem)
-    stem = " ".join(re.sub(r"\b(pdf|epub|mobi|docx|retail)\b", "", stem, flags=re.IGNORECASE).split()).strip()
+    stem = " ".join(re.sub(r"\b(v\.?\s*\d+(\.\d+)*|ver\.?\s*\d+|draft|final|rev\.?\s*\d*|copy|copie|pdf|epub|mobi|docx|retail)\b", "", stem, flags=re.IGNORECASE).split()).strip()
     if " - " in raw_stem:
         parts = [p.strip() for p in raw_stem.split(" - ", 1)]
         return parts[1], parts[0]
@@ -228,3 +228,4 @@ if __name__ == "__main__":
         for fn in sorted(fs):
             if Path(fn).suffix.lower() in SUPPORTED_EXTS: index_file(Path(r) / fn)
     app.run(debug=True, port=5000)
+
