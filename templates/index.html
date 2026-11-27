@@ -2,59 +2,115 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BookVault - Personal Virtual Library</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.json">
+<title>BookVault V2 - Personal Virtual Library</title>
 <style>
+  .recall-box { background:var(--card); border:1px solid var(--brd); border-left:4px solid #f59e0b; border-radius:11px; padding:1rem 1.2rem; margin-bottom:1.3rem; display:none; }
+  .recall-box.open { display:block; }
+  .recall-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; font-size:0.78rem; font-weight:700; color:#d97706; text-transform:uppercase; }
+  .recall-quote { font-family:Georgia, serif; font-size:1.02rem; font-style:italic; margin-bottom:0.45rem; line-height:1.5; }
+  .recall-meta { font-size:0.8rem; color:var(--mut); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; }
+  .hl-bar { position:fixed; bottom:52px; left:50%; transform:translateX(-50%); background:#1e293b; color:#fff; padding:0.5rem 0.9rem; border-radius:99px; box-shadow:0 6px 20px rgba(0,0,0,.35); display:none; align-items:center; gap:0.5rem; z-index:120; }
+  .hl-bar.open { display:flex; }
+  .hl-list { max-height:180px; overflow-y:auto; display:flex; flex-direction:column; gap:0.5rem; margin-top:0.3rem; }
+  .hl-item { background:var(--bg); border-left:3px solid #f59e0b; padding:0.5rem 0.7rem; border-radius:6px; font-size:0.82rem; }
   :root { --bg:#f1f5f9; --side:#fff; --card:#fff; --txt:#0f172a; --mut:#64748b; --brd:#e2e8f0; --acc:#2563eb; --soft:#eff6ff; }
   [data-theme="dark"] { --bg:#0b1120; --side:#111827; --card:#1e293b; --txt:#f8fafc; --mut:#94a3b8; --brd:#334155; --acc:#3b82f6; --soft:#1e3a8a; }
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); display:flex; min-height:100vh; }
-  aside { width:250px; background:var(--side); border-right:1px solid var(--brd); padding:1.2rem 0.9rem; display:flex; flex-direction:column; gap:1.2rem; position:sticky; top:0; height:100vh; overflow-y:auto; flex-shrink:0; }
-  .logo { font-size:1.3rem; font-weight:800; padding:0 0.5rem; }
+
+  aside { width:255px; background:var(--side); border-right:1px solid var(--brd); padding:1.2rem 0.9rem; display:flex; flex-direction:column; gap:1.2rem; position:sticky; top:0; height:100vh; overflow-y:auto; flex-shrink:0; z-index:40; transition:transform .25s ease; }
+  .side-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:35; display:none; }
+  .side-overlay.open { display:block; }
+  .logo { font-size:1.3rem; font-weight:800; padding:0 0.5rem; display:flex; justify-content:space-between; align-items:center; }
   .nav-sec h3 { font-size:0.7rem; text-transform:uppercase; color:var(--mut); margin-bottom:0.4rem; padding:0 0.6rem; }
-  .nav-item { display:flex; justify-content:space-between; padding:0.45rem 0.7rem; border-radius:8px; cursor:pointer; font-size:0.88rem; }
+  .nav-item { display:flex; justify-content:space-between; padding:0.48rem 0.7rem; border-radius:8px; cursor:pointer; font-size:0.88rem; }
   .nav-item:hover { background:var(--bg); }
   .nav-item.active { background:var(--soft); color:var(--acc); font-weight:600; }
   .badge { font-size:0.72rem; background:var(--bg); color:var(--mut); padding:1px 7px; border-radius:99px; }
+
   .main { flex-grow:1; display:flex; flex-direction:column; min-width:0; }
-  header { background:var(--side); border-bottom:1px solid var(--brd); padding:0.9rem 1.8rem; display:flex; gap:1rem; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:10; }
+  header { background:var(--side); border-bottom:1px solid var(--brd); padding:0.8rem 1.4rem; display:flex; gap:0.7rem; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:20; }
+  .menu-btn { display:none; font-size:1.3rem; background:none; border:1px solid var(--brd); color:var(--txt); border-radius:8px; padding:0.35rem 0.65rem; cursor:pointer; }
   header input { width:100%; max-width:400px; padding:0.55rem 0.9rem; border-radius:9px; border:1px solid var(--brd); background:var(--bg); color:var(--txt); }
-  .btn { padding:0.5rem 0.95rem; border-radius:8px; border:1px solid var(--brd); background:var(--card); color:var(--txt); font-weight:600; cursor:pointer; }
+  .h-actions { display:flex; gap:0.5rem; flex-shrink:0; }
+  .btn { padding:0.5rem 0.9rem; border-radius:8px; border:1px solid var(--brd); background:var(--card); color:var(--txt); font-weight:600; cursor:pointer; font-size:0.85rem; }
   .btn-p { background:var(--acc); color:#fff; border:none; }
-  .wrap { padding:1.5rem 1.8rem; max-width:1380px; width:100%; margin:0 auto; }
-  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1rem; margin-bottom:1.4rem; }
-  .scard { background:var(--card); border:1px solid var(--brd); border-radius:11px; padding:0.9rem 1.1rem; }
-  .scard .num { font-size:1.4rem; font-weight:800; }
-  .scard .lbl { font-size:0.78rem; color:var(--mut); }
-  .dz { border:2px dashed var(--brd); background:var(--card); border-radius:11px; padding:1.1rem; text-align:center; margin-bottom:1.5rem; display:none; }
+  .btn-read { background:#10b981; color:#fff; border:none; width:100%; margin-bottom:0.55rem; padding:0.45rem; border-radius:7px; font-weight:700; cursor:pointer; font-size:0.82rem; }
+  .btn-read:hover { background:#059669; }
+  .wrap { padding:1.3rem 1.5rem; max-width:1380px; width:100%; margin:0 auto; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:0.8rem; margin-bottom:1.3rem; }
+  .scard { background:var(--card); border:1px solid var(--brd); border-radius:11px; padding:0.8rem 1rem; }
+  .scard .num { font-size:1.35rem; font-weight:800; }
+  .scard .lbl { font-size:0.75rem; color:var(--mut); }
+
+  .dz { border:2px dashed var(--brd); background:var(--card); border-radius:11px; padding:1.1rem; text-align:center; margin-bottom:1.4rem; display:none; }
   .dz.open { display:block; }
   .dz input { padding:0.4rem 0.7rem; border-radius:7px; border:1px solid var(--brd); background:var(--bg); color:var(--txt); margin:0.4rem; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1.3rem; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(185px,1fr)); gap:1.1rem; }
   .card { background:var(--card); border:1px solid var(--brd); border-radius:11px; overflow:hidden; display:flex; flex-direction:column; transition:transform .2s; }
   .card:hover { transform:translateY(-3px); }
-  .cwrap { position:relative; aspect-ratio:2/3; background:#1e293b; }
+  .cwrap { position:relative; aspect-ratio:2/3; background:#1e293b; cursor:pointer; }
   .cwrap img { width:100%; height:100%; object-fit:cover; }
-  .pill { position:absolute; top:8px; left:8px; font-size:0.68rem; font-weight:700; padding:3px 7px; border-radius:5px; background:rgba(15,23,42,.82); color:#fff; }
-  .ebtn { position:absolute; top:8px; right:8px; background:rgba(15,23,42,.82); color:#fff; border:none; border-radius:5px; padding:3px 8px; cursor:pointer; font-size:0.75rem; }
-  .cbody { padding:0.85rem; display:flex; flex-direction:column; flex-grow:1; }
-  .genre { font-size:0.7rem; color:var(--acc); font-weight:700; text-transform:uppercase; }
-  .title { font-size:0.95rem; font-weight:700; margin:0.2rem 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  .author { font-size:0.8rem; color:var(--mut); margin-bottom:0.35rem; }
-  .stars { color:#f59e0b; font-size:0.85rem; margin-bottom:0.6rem; }
+  .pill { position:absolute; top:8px; left:8px; font-size:0.66rem; font-weight:700; padding:3px 7px; border-radius:5px; background:rgba(15,23,42,.85); color:#fff; }
+  .ebtn { position:absolute; top:8px; right:8px; background:rgba(15,23,42,.85); color:#fff; border:none; border-radius:5px; padding:4px 8px; cursor:pointer; font-size:0.74rem; }
+  .pbar-wrap { position:absolute; bottom:0; left:0; right:0; height:5px; background:rgba(0,0,0,.45); }
+  .pbar { height:100%; background:#10b981; transition:width .3s; }
+
+  .cbody { padding:0.8rem; display:flex; flex-direction:column; flex-grow:1; }
+  .genre { font-size:0.68rem; color:var(--acc); font-weight:700; text-transform:uppercase; }
+  .title { font-size:0.92rem; font-weight:700; margin:0.2rem 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .author { font-size:0.78rem; color:var(--mut); margin-bottom:0.35rem; }
+  .stars { color:#f59e0b; font-size:0.82rem; margin-bottom:0.5rem; }
   .fmts { margin-top:auto; display:flex; flex-wrap:wrap; gap:0.3rem; }
-  .flink { text-decoration:none; font-size:0.7rem; font-weight:700; padding:3px 7px; border-radius:5px; color:#fff; background:#475569; }
+  .flink { text-decoration:none; font-size:0.68rem; font-weight:700; padding:3px 6px; border-radius:4px; color:#fff; background:#475569; }
   .fmt-PDF { background:#dc2626; } .fmt-EPUB { background:#16a34a; } .fmt-MOBI { background:#d97706; } .fmt-DOCX { background:#2563eb; }
+
   .mb { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:50; padding:1rem; }
   .mb.open { display:flex; }
   .modal { background:var(--card); border:1px solid var(--brd); border-radius:12px; max-width:480px; width:100%; padding:1.3rem; display:flex; flex-direction:column; gap:0.75rem; max-height:90vh; overflow-y:auto; }
   .modal label { font-size:0.78rem; font-weight:600; color:var(--mut); display:block; margin-bottom:2px; }
   .modal input, .modal select, .modal textarea { width:100%; padding:0.5rem; border-radius:7px; border:1px solid var(--brd); background:var(--bg); color:var(--txt); }
-  @media(max-width:800px){ aside{display:none;} }
+
+  .reader-overlay { position:fixed; inset:0; z-index:100; display:none; flex-direction:column; background:#ffffff; color:#1e293b; }
+  .reader-overlay.open { display:flex; }
+  .reader-overlay[data-rtheme="sepia"] { background:#f4ecd8; color:#433422; }
+  .reader-overlay[data-rtheme="night"] { background:#090d16; color:#cbd5e1; }
+  .r-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.65rem 1rem; border-bottom:1px solid rgba(128,128,128,.2); background:inherit; z-index:10; }
+  .r-title { font-weight:700; font-size:0.9rem; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r-controls { display:flex; flex-wrap:wrap; align-items:center; gap:0.35rem; }
+  .r-btn { padding:0.35rem 0.6rem; border-radius:6px; border:1px solid rgba(128,128,128,.3); background:transparent; color:inherit; font-size:0.78rem; font-weight:600; cursor:pointer; }
+  .r-btn.active { background:#2563eb; color:#fff; border-color:#2563eb; }
+  .r-select { padding:0.35rem; border-radius:6px; border:1px solid rgba(128,128,128,.3); background:inherit; color:inherit; font-size:0.78rem; max-width:160px; }
+  .r-scroll { flex-grow:1; overflow-y:auto; padding:1.5rem 1.2rem 4rem; scroll-behavior:smooth; }
+  .r-content { max-width:680px; margin:0 auto; font-family:Georgia, 'Times New Roman', serif; font-size:19px; line-height:1.75; }
+  .r-content h2 { font-size:1.4em; margin-bottom:1.2rem; line-height:1.3; }
+  .r-content p { margin-bottom:1.1em; text-align:justify; }
+  .r-content b.bio { font-weight:800; }
+  .r-pdf { width:100%; height:100%; border:none; }
+  .r-bottom { display:flex; align-items:center; justify-content:space-between; padding:0.55rem 1rem; border-top:1px solid rgba(128,128,128,.2); font-size:0.8rem; }
+
+  @media(max-width:850px){
+    aside { position:fixed; left:0; top:0; bottom:0; transform:translateX(-100%); }
+    aside.open { transform:translateX(0); }
+    .menu-btn { display:inline-block; }
+    header { padding:0.7rem 0.9rem; }
+    .wrap { padding:1rem; }
+    .grid { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:0.8rem; }
+    .btn-lbl { display:none; }
+  }
 </style>
 </head>
 <body>
-<aside>
-  <div class="logo">BookVault</div><input type="text" id="sideQ" placeholder="Filter genres or authors..." oninput="filterSide()" style="width:100%;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--brd);background:var(--bg);color:var(--txt);font-size:0.83rem;">
+<div class="side-overlay" id="sideOv" onclick="toggleSide(false)"></div>
+<aside id="sidebar">
+  <div class="logo"><span>BookVault <small style="font-size:0.65rem;color:var(--acc);">V2</small></span><button class="menu-btn" onclick="toggleSide(false)">✕</button></div>
+  <input type="text" id="sideQ" placeholder="Filter genres or authors..." oninput="filterSide()" style="width:100%;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--brd);background:var(--bg);color:var(--txt);font-size:0.83rem;">
   <div class="nav-sec"><h3>Library</h3>
     <div class="nav-item active" onclick="setF('all','',this)"><span>All Books</span><span class="badge" id="cAll">0</span></div>
     <div class="nav-item" onclick="setF('status','Reading',this)"><span>Reading</span><span class="badge" id="cRead">0</span></div>
@@ -65,14 +121,18 @@
   <div class="nav-sec"><h3>Genres</h3><div id="gNav"></div></div>
   <div class="nav-sec"><h3>Authors</h3><div id="aNav"></div></div>
 </aside>
+
 <div class="main">
   <header>
+    <button class="menu-btn" onclick="toggleSide(true)">☰</button>
     <input type="text" id="q" placeholder="Search title, author, genre or notes..." oninput="shownCount=60;render()">
-    <div>
-      <button class="btn btn-p" onclick="document.getElementById('dz').classList.toggle('open')">+ Upload Books</button>
-      <button class="btn" id="tBtn" onclick="toggleTheme()">Dark Mode</button>
+    <div class="h-actions">
+      <button class="btn btn-p" onclick="document.getElementById('dz').classList.toggle('open')">+ <span class="btn-lbl">Upload</span></button>
+      <button class="btn" onclick="document.getElementById('recallBox').classList.toggle('open')" title="Toggle Daily Recall">✨</button>
+      <button class="btn" id="tBtn" onclick="toggleTheme()">Dark</button>
     </div>
   </header>
+
   <div class="wrap">
     <div class="dz" id="dz">
       <p><strong>Drag & drop eBooks here</strong> (.pdf, .epub, .mobi, .docx)</p>
@@ -80,18 +140,37 @@
       <input type="file" id="fIn" multiple accept=".pdf,.epub,.mobi,.docx">
       <button class="btn btn-p" onclick="upSel()">Upload</button>
     </div>
+    <div class="recall-box" id="recallBox">
+      <div class="recall-top">
+        <span>✨ Daily Recall — Saved Highlight</span>
+        <div style="display:flex;gap:0.4rem;">
+          <button class="btn" style="padding:2px 8px;font-size:0.75rem;" onclick="copyMarkdown()">📋 Copy Markdown</button>
+          <button class="btn" style="padding:2px 8px;font-size:0.75rem;" onclick="nextRecall()">Next ↻</button>
+          <button class="btn" style="padding:2px 8px;font-size:0.75rem;" onclick="document.getElementById('recallBox').classList.remove('open')">✕</button>
+        </div>
+      </div>
+      <div class="recall-quote" id="recallQuote"></div>
+      <div class="recall-meta"><span id="recallBook"></span><span id="recallNote"></span></div>
+    </div>
+
     <div class="stats">
       <div class="scard"><div class="num" id="sB">0</div><div class="lbl">Unique Titles</div></div>
       <div class="scard"><div class="num" id="sA">0</div><div class="lbl">Authors</div></div>
       <div class="scard"><div class="num" id="sG">0</div><div class="lbl">Genres</div></div>
       <div class="scard"><div class="num" id="sF">0</div><div class="lbl">Completed</div></div>
     </div>
-    <div class="grid" id="grid"></div><div style="text-align:center;margin:1.5rem 0;"><button class="btn btn-p" id="moreBtn" style="display:none;" onclick="showMore()">Load More Books</button></div>
+
+    <div class="grid" id="grid"></div>
+    <div style="text-align:center;margin:1.5rem 0;"><button class="btn btn-p" id="moreBtn" style="display:none;" onclick="showMore()">Load More Books</button></div>
   </div>
 </div>
+
 <div class="mb" id="modal">
   <div class="modal">
-    <h3>Edit Book & Notes</h3>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3>Edit Book & Notes</h3>
+      <button class="btn btn-p" onclick="document.getElementById('modal').classList.remove('open');openReader(Number(document.getElementById('eId').value))">📖 Read Now</button>
+    </div>
     <input type="hidden" id="eId">
     <div><label>Title</label><input id="eTitle"></div>
     <div><label>Author</label><input id="eAuthor"></div>
@@ -102,21 +181,64 @@
     </div>
     <div><label>Custom Cover</label><input type="file" id="eCover" accept=".jpg,.jpeg,.png,.webp"></div>
     <div><label>Notes & Quotes</label><textarea id="eNotes" rows="3"></textarea></div>
-    <div style="display:flex;justify-content:space-between;">
+        <div>
+      <label>Saved Highlights (<span id="hlCount">0</span>)</label>
+      <div class="hl-list" id="hlList"></div>
+    </div>
+
+<div style="display:flex;justify-content:space-between;">
       <button class="btn" style="color:#dc2626;" onclick="delB()">Delete</button>
       <div><button class="btn" onclick="document.getElementById('modal').classList.remove('open')">Cancel</button> <button class="btn btn-p" onclick="saveB()">Save</button></div>
     </div>
   </div>
 </div>
+
+<div class="reader-overlay" id="reader" data-rtheme="light">
+  <div class="r-top">
+    <div style="display:flex;align-items:center;gap:0.6rem;">
+      <button class="r-btn" onclick="closeReader()">← Back</button>
+      <div class="r-title" id="rTitle">Loading...</div>
+    </div>
+    <div class="r-controls" id="rTextControls">
+      <select class="r-select" id="rChSelect" onchange="goChapter(Number(this.value))"></select>
+      <button class="r-btn" onclick="changeFont(-1)">A-</button>
+      <button class="r-btn" onclick="changeFont(1)">A+</button>
+      <button class="r-btn" onclick="toggleSpacing()">↕ Line</button>
+      <button class="r-btn" id="bionicBtn" onclick="toggleBionic()"><b>Bi</b>onic</button>
+      <button class="r-btn" onclick="setRTheme('light')">☀️</button>
+      <button class="r-btn" onclick="setRTheme('sepia')">📜</button>
+      <button class="r-btn" onclick="setRTheme('night')">🌙</button>
+    </div>
+  </div>
+  <div class="r-scroll" id="rScroll" onscroll="onReaderScroll()">
+    <div class="r-content" id="rContent"></div>
+                <div class="hl-bar" id="hlBar">
+    <span style="font-size:0.8rem;">✨ Text selected</span>
+    <button class="btn btn-p" style="padding:0.3rem 0.75rem;border-radius:99px;font-size:0.78rem;" onclick="saveSelectionHighlight()">Save Quote</button>
+      </div>
+<div class="r-bottom" id="rBottom">
+    <button class="r-btn" id="prevChBtn" onclick="goChapter(curCh - 1)">◀ Prev</button>
+    <span id="rProgLabel">0%</span>
+    <button class="r-btn" id="nextChBtn" onclick="goChapter(curCh + 1)">Next ▶</button>
+  </div>
+</div>
 <script>
 let books=[], filteredList=[], shownCount=60, filt={t:'all',v:''};
+
+function toggleSide(open){
+  document.getElementById('sidebar').classList.toggle('open', open);
+  document.getElementById('sideOv').classList.toggle('open', open);
+}
+
 async function load(){ books=await(await fetch('/api/books')).json(); stats(); render(); }
+
 function makeNav(obj, type, elId){
   document.getElementById(elId).innerHTML = Object.entries(obj).sort().map(function(pair){
     var k = pair[0], v = pair[1], esc = k.replace(/'/g, "\\'");
     return '<div class="nav-item" onclick="setF(\'' + type + '\',\'' + esc + '\',this)"><span>' + k + '</span><span class="badge">' + v + '</span></div>';
   }).join('');
 }
+
 function stats(){
   document.getElementById('cAll').textContent=books.length;
   document.getElementById('cRead').textContent=books.filter(b=>b.status==='Reading').length;
@@ -128,7 +250,15 @@ function stats(){
   document.getElementById('sG').textContent=Object.keys(g).length; document.getElementById('sF').textContent=books.filter(b=>b.status==='Finished').length;
   makeNav(g, 'genre', 'gNav'); makeNav(a, 'author', 'aNav'); makeNav(f, 'format', 'fNav');
 }
-function setF(t,v,el){ filt={t,v}; shownCount=60; document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active')); if(el)el.classList.add('active'); render(); }
+
+function setF(t,v,el){
+  filt={t,v}; shownCount=60;
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  if(el) el.classList.add('active');
+  toggleSide(false);
+  render();
+}
+
 function render(){
   const q=document.getElementById('q').value.toLowerCase();
   const list=books.filter(b=>{
@@ -139,12 +269,21 @@ function render(){
     if(filt.t==='format') return b.formats.some(x=>x.ext===filt.v);
     return true;
   });
-  filteredList=list; var slice=list.slice(0,shownCount); var mb=document.getElementById('moreBtn'); if(mb){mb.style.display=list.length>shownCount?'inline-block':'none'; mb.textContent='Load More ('+(list.length-shownCount)+' remaining)';} document.getElementById('grid').innerHTML=slice.map(function(b){
+  filteredList=list;
+  var slice=list.slice(0,shownCount);
+  var mb=document.getElementById('moreBtn');
+  if(mb){ mb.style.display=list.length>shownCount?'inline-block':'none'; mb.textContent='Load More ('+(list.length-shownCount)+' remaining)'; }
+
+  document.getElementById('grid').innerHTML=slice.map(function(b){
     var stars = b.rating > 0 ? '<div class="stars">' + '★'.repeat(b.rating) + '☆'.repeat(5 - b.rating) + '</div>' : '';
     var fmts = b.formats.map(function(x){ return '<a class="flink fmt-' + x.ext + '" href="/' + x.path + '" target="_blank">' + x.ext + '</a>'; }).join('');
-    return '<div class="card"><div class="cwrap"><img src="/' + b.cover + '?t=' + Date.now() + '"><span class="pill">' + b.status + '</span><button class="ebtn" onclick="openM(' + b.id + ')">Edit</button></div><div class="cbody"><div class="genre">' + b.genre + '</div><div class="title">' + b.title + '</div><div class="author">' + b.author + '</div>' + stars + '<div class="fmts">' + fmts + '</div></div></div>';
+    var prog = b.progress || 0;
+    var pbar = prog > 0 ? '<div class="pbar-wrap"><div class="pbar" style="width:' + prog + '%"></div></div>' : '';
+    var readLbl = prog > 0 ? '📖 Continue (' + prog + '%)' : '📖 Read';
+    return '<div class="card"><div class="cwrap" onclick="openReader(' + b.id + ')"><img src="/' + b.cover + '" loading="lazy"><span class="pill">' + b.status + '</span><button class="ebtn" onclick="event.stopPropagation();openM(' + b.id + ')">Edit</button>' + pbar + '</div><div class="cbody"><div class="genre">' + b.genre + '</div><div class="title">' + b.title + '</div><div class="author">' + b.author + '</div>' + stars + '<button class="btn-read" onclick="openReader(' + b.id + ')">' + readLbl + '</button><div class="fmts">' + fmts + '</div></div></div>';
   }).join('');
 }
+
 const dz=document.getElementById('dz'); dz.ondragover=e=>e.preventDefault(); dz.ondrop=e=>{e.preventDefault();send(e.dataTransfer.files);};
 function upSel(){ const f=document.getElementById('fIn').files; if(f.length)send(f); }
 async function send(fl){
@@ -152,6 +291,7 @@ async function send(fl){
   for(const f of fl) fd.append('files',f);
   await fetch('/api/upload',{method:'POST',body:fd}); document.getElementById('fIn').value=''; load();
 }
+
 function openM(id){
   const b=books.find(x=>x.id===id);
   document.getElementById('eId').value=b.id; document.getElementById('eTitle').value=b.title;
@@ -160,27 +300,172 @@ function openM(id){
   document.getElementById('eNotes').value=b.notes||''; document.getElementById('eCover').value='';
   document.getElementById('modal').classList.add('open');
 }
+
 async function saveB(){
   const id=document.getElementById('eId').value, fd=new FormData();
   ['title','author','genre','status','rating','notes'].forEach(k=>fd.append(k,document.getElementById('e'+k.toUpperCase()+k.slice(1)).value));
   const cf=document.getElementById('eCover').files[0]; if(cf) fd.append('cover',cf);
   await fetch('/api/books/'+id,{method:'POST',body:fd}); document.getElementById('modal').classList.remove('open'); load();
 }
+
 async function delB(){
   if(!confirm('Delete?'))return;
   await fetch('/api/books/'+document.getElementById('eId').value,{method:'DELETE'});
   document.getElementById('modal').classList.remove('open'); load();
 }
-function showMore(){ shownCount+=60; render(); } function filterSide(){ var q=document.getElementById("sideQ").value.toLowerCase(); document.querySelectorAll("#gNav .nav-item, #aNav .nav-item").forEach(function(el){ el.style.display=el.textContent.toLowerCase().includes(q)?"flex":"none"; }); } function toggleTheme(){
+
+function showMore(){ shownCount+=60; render(); }
+function filterSide(){
+  var q=document.getElementById("sideQ").value.toLowerCase();
+  document.querySelectorAll("#gNav .nav-item, #aNav .nav-item").forEach(function(el){ el.style.display=el.textContent.toLowerCase().includes(q)?"flex":"none"; });
+}
+
+function toggleTheme(){
   const n=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
   document.documentElement.setAttribute('data-theme',n); localStorage.setItem('bv',n);
-  document.getElementById('tBtn').textContent=n==='dark'?'Light Mode':'Dark Mode';
+  document.getElementById('tBtn').textContent=n==='dark'?'Light':'Dark';
 }
 const st=localStorage.getItem('bv')||'light'; document.documentElement.setAttribute('data-theme',st);
-document.getElementById('tBtn').textContent=st==='dark'?'Light Mode':'Dark Mode';
+document.getElementById('tBtn').textContent=st==='dark'?'Light':'Dark';
+let curBookId = null, curChapters = [], curCh = 0, rMode = 'text';
+let rFontSize = Number(localStorage.getItem('bv_rfont') || 19);
+let rLineHeight = Number(localStorage.getItem('bv_rline') || 1.75);
+let rBionic = localStorage.getItem('bv_rbionic') === '1';
+let saveTimer = null;
+
+function setRTheme(th){ document.getElementById('reader').setAttribute('data-rtheme', th); localStorage.setItem('bv_rtheme', th); }
+setRTheme(localStorage.getItem('bv_rtheme') || 'light');
+
+function applyReaderTypography(){
+  const el = document.getElementById('rContent');
+  el.style.fontSize = rFontSize + 'px'; el.style.lineHeight = rLineHeight;
+  document.getElementById('bionicBtn').classList.toggle('active', rBionic);
+}
+function changeFont(d){ rFontSize = Math.max(14, Math.min(30, rFontSize + d)); localStorage.setItem('bv_rfont', rFontSize); applyReaderTypography(); }
+function toggleSpacing(){ rLineHeight = rLineHeight === 1.75 ? 2.15 : (rLineHeight === 2.15 ? 1.45 : 1.75); localStorage.setItem('bv_rline', rLineHeight); applyReaderTypography(); }
+function toggleBionic(){ rBionic = !rBionic; localStorage.setItem('bv_rbionic', rBionic ? '1' : '0'); renderChapter(false); }
+
+function toBionicText(text){
+  const esc = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  if(!rBionic) return esc;
+  return esc.split(/(\s+)/).map(tok => { if(!tok.trim()) return tok; const m = Math.ceil(tok.length * 0.45); return '<b class="bio">' + tok.slice(0, m) + '</b>' + tok.slice(m); }).join('');
+}
+
+async function openReader(id){
+  curBookId = id; document.getElementById('reader').classList.add('open');
+  document.getElementById('rTitle').textContent = 'Opening book...';
+  document.getElementById('rContent').innerHTML = '<p style="text-align:center;margin-top:3rem;">Extracting text...</p>';
+  const data = await (await fetch('/api/books/' + id + '/read')).json();
+  if(data.error){ alert(data.error); closeReader(); return; }
+  document.getElementById('rTitle').textContent = data.title + ' (' + data.format + ')'; rMode = data.mode;
+  if(data.mode === 'pdf'){
+    document.getElementById('rTextControls').style.display = 'none'; document.getElementById('rBottom').style.display = 'none';
+    document.getElementById('rScroll').style.padding = '0'; document.getElementById('rContent').style.maxWidth = '100%'; document.getElementById('rContent').style.height = '100%';
+    document.getElementById('rContent').innerHTML = '<iframe class="r-pdf" src="' + data.url + '"></iframe>';
+    if((data.progress || 0) === 0) queueSaveProgress(10, 'pdf');
+    return;
+  }
+  document.getElementById('rTextControls').style.display = 'flex'; document.getElementById('rBottom').style.display = 'flex';
+  document.getElementById('rScroll').style.padding = '1.5rem 1.2rem 4rem'; document.getElementById('rContent').style.maxWidth = '680px'; document.getElementById('rContent').style.height = 'auto';
+  curChapters = data.chapters || [];
+  if(!curChapters.length){ document.getElementById('rContent').innerHTML = '<p>No readable text found.</p>'; return; }
+  document.getElementById('rChSelect').innerHTML = curChapters.map((c, i) => '<option value="' + i + '">' + (i+1) + '. ' + c.title + '</option>').join('');
+  let startCh = 0, startRatio = 0;
+  if(data.last_pos && data.last_pos.includes(':')){ const p = data.last_pos.split(':'); startCh = Math.min(curChapters.length - 1, Math.max(0, Number(p[0]) || 0)); startRatio = Number(p[1]) || 0; }
+  curCh = startCh; renderChapter(true, startRatio);
+}
+
+function renderChapter(resetScroll = true, scrollRatio = 0){
+  const ch = curChapters[curCh]; if(!ch) return;
+  document.getElementById('rChSelect').value = curCh;
+  document.getElementById('prevChBtn').disabled = curCh <= 0; document.getElementById('nextChBtn').disabled = curCh >= curChapters.length - 1;
+  document.getElementById('rContent').innerHTML = '<h2>' + toBionicText(ch.title) + '</h2>' + ch.paragraphs.map(p => '<p>' + toBionicText(p) + '</p>').join('');
+  applyReaderTypography();
+  const sc = document.getElementById('rScroll');
+  if(resetScroll){ setTimeout(() => { sc.scrollTop = Math.max(0, sc.scrollHeight - sc.clientHeight) * scrollRatio; updateProgressUI(); }, 30); }
+}
+
+function goChapter(idx){ if(idx >= 0 && idx < curChapters.length){ curCh = idx; renderChapter(true, 0); onReaderScroll(); } }
+
+function updateProgressUI(){
+  if(rMode !== 'text' || !curChapters.length) return;
+  const sc = document.getElementById('rScroll'), ratio = Math.min(1, Math.max(0, sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight)));
+  const totalPct = Math.round(((curCh + ratio) / curChapters.length) * 100);
+  document.getElementById('rProgLabel').textContent = 'Chapter ' + (curCh + 1) + '/' + curChapters.length + ' • ' + totalPct + '%';
+  return { totalPct, posStr: curCh + ':' + ratio.toFixed(3) };
+}
+function onReaderScroll(){ const info = updateProgressUI(); if(info && curBookId) queueSaveProgress(info.totalPct, info.posStr); }
+function queueSaveProgress(pct, posStr){ clearTimeout(saveTimer); saveTimer = setTimeout(() => fetch('/api/books/' + curBookId + '/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ progress: pct, last_pos: posStr }) }), 1500); }
+function closeReader(){ document.getElementById('reader').classList.remove('open'); document.getElementById('rContent').innerHTML = ''; load(); }
+let recallItems = [], recallIdx = 0, selectedQuote = '';
+
+async function loadRecall(){
+  recallItems = await (await fetch('/api/recall')).json();
+  recallIdx = 0;
+  renderRecall();
+}
+
+function renderRecall(){
+  const box = document.getElementById('recallBox');
+  if(!recallItems.length){ box.classList.remove('open'); return; }
+  box.classList.add('open');
+  const item = recallItems[recallIdx % recallItems.length];
+  document.getElementById('recallQuote').textContent = '“' + item.quote + '”';
+  document.getElementById('recallBook').textContent = '— ' + item.title + ' (' + item.author + ')';
+  document.getElementById('recallNote').textContent = item.note ? 'Note: ' + item.note : '';
+}
+
+function nextRecall(){ recallIdx++; renderRecall(); }
+
+function copyMarkdown(){
+  if(!recallItems.length) return;
+  const item = recallItems[recallIdx % recallItems.length];
+  const md = '> "' + item.quote + '"\n> — *' + item.title + '* (' + item.author + ')' + (item.note ? '\n- Note: ' + item.note : '');
+  navigator.clipboard.writeText(md);
+  alert('Copied as Markdown!');
+}
+
+document.addEventListener('selectionchange', () => {
+  if(!document.getElementById('reader').classList.contains('open')) return;
+  const sel = window.getSelection().toString().trim();
+  const bar = document.getElementById('hlBar');
+  if(sel.length >= 6){ selectedQuote = sel; bar.classList.add('open'); }
+  else { bar.classList.remove('open'); }
+});
+
+async function saveSelectionHighlight(){
+  if(!curBookId || !selectedQuote) return;
+  const note = prompt('Optional note for this quote (or leave empty):', '') || '';
+  await fetch('/api/highlights', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ book_id: curBookId, quote: selectedQuote, note: note })
+  });
+  window.getSelection().removeAllRanges();
+  document.getElementById('hlBar').classList.remove('open');
+  alert('Quote saved to Daily Recall!');
+  loadRecall();
+}
+
+const origOpenM = openM;
+openM = async function(id){
+  origOpenM(id);
+  const hls = await (await fetch('/api/highlights?book_id=' + id)).json();
+  document.getElementById('hlCount').textContent = hls.length;
+  document.getElementById('hlList').innerHTML = hls.length
+    ? hls.map(h => '<div class="hl-item">“' + h.quote + '”' + (h.note ? '<br><small><b>Note:</b> ' + h.note + '</small>' : '') + ' <button onclick="delHighlight(' + h.id + ',' + id + ')" style="color:#dc2626;border:none;background:none;cursor:pointer;font-size:0.75rem;">[Delete]</button></div>').join('')
+    : '<small style="color:var(--mut);">No highlights yet. Select text while reading to save quotes.</small>';
+};
+
+async function delHighlight(hid, bid){
+  await fetch('/api/highlights/' + hid, { method: 'DELETE' });
+  openM(bid);
+  loadRecall();
+}
+
+loadRecall();
+
 load();
 </script>
 </body>
 </html>
-
-

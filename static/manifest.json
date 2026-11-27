@@ -1,0 +1,10 @@
+{
+  "name": "BookVault Personal Library",
+  "short_name": "BookVault",
+  "description": "Self-hosted personal eBook library, reader & OPDS server",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#2563eb",
+  "orientation": "any"
+}
