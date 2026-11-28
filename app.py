@@ -227,6 +227,28 @@ def parse_epub_chapters(filepath: Path):
             chapters.append({"title": ch_title[:80] or f"Section {len(chapters) + 1}", "paragraphs": paras})
     return chapters
 
+def parse_pdf_chapters(filepath: Path):
+    doc = fitz.open(str(filepath))
+    chapters = []
+    pages_per_ch = 15
+    for start in range(0, len(doc), pages_per_ch):
+        end = min(start + pages_per_ch, len(doc))
+        paras = []
+        for pno in range(start, end):
+            blocks = doc[pno].get_text("blocks")
+            for b in blocks:
+                if b[6] == 0:
+                    txt = re.sub(r"-\s*\n\s*", "", b[4])
+                    txt = " ".join(txt.split()).strip()
+                    if txt and not txt.isdigit():
+                        paras.append(txt)
+        if paras:
+            chapters.append({
+                "title": f"Paginile {start + 1} – {end}",
+                "paragraphs": paras
+            })
+    return chapters
+
 def parse_book_for_reader(filepath: Path):
     ext = filepath.suffix.lower()
     if ext == ".epub":
@@ -252,8 +274,13 @@ def parse_book_for_reader(filepath: Path):
         chapters = [{"title": f"Part {i//chunk_size + 1}", "paragraphs": paras[i:i+chunk_size]} for i in range(0, len(paras), chunk_size)]
         return {"mode": "text", "chapters": chapters}
     elif ext == ".pdf":
+        chapters = parse_pdf_chapters(filepath)
+        if chapters:
+            return {"mode": "text", "chapters": chapters}
         return {"mode": "pdf", "url": "/" + filepath.relative_to(BASE_DIR).as_posix()}
     return {"mode": "unsupported"}
+
+
 @app.route("/")
 def home(): return render_template("index.html")
 

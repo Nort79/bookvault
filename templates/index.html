@@ -92,7 +92,9 @@
   .r-content h2 { font-size:1.4em; margin-bottom:1.2rem; line-height:1.3; }
   .r-content p { margin-bottom:1.1em; text-align:justify; }
   .r-content b.bio { font-weight:800; }
-  .r-pdf { width:100%; height:100%; border:none; }
+  .r-pdf { width:100%; height:100%; border:none; transition:filter .25s ease; }
+  .reader-overlay[data-rtheme="sepia"] .r-pdf { filter: sepia(0.45) contrast(0.96); }
+  .reader-overlay[data-rtheme="night"] .r-pdf { filter: invert(0.88) hue-rotate(180deg) contrast(0.95); }
   .r-bottom { display:flex; align-items:center; justify-content:space-between; padding:0.55rem 1rem; border-top:1px solid rgba(128,128,128,.2); font-size:0.8rem; }
 
   @media(max-width:850px){
@@ -199,15 +201,18 @@
       <button class="r-btn" onclick="closeReader()">← Back</button>
       <div class="r-title" id="rTitle">Loading...</div>
     </div>
-    <div class="r-controls" id="rTextControls">
+        <div class="r-controls" id="rTextControls">
+      <span id="rTextOnlyBtns" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem;">
       <select class="r-select" id="rChSelect" onchange="goChapter(Number(this.value))"></select>
       <button class="r-btn" onclick="changeFont(-1)">A-</button>
       <button class="r-btn" onclick="changeFont(1)">A+</button>
       <button class="r-btn" onclick="toggleSpacing()">↕ Line</button>
       <button class="r-btn" id="bionicBtn" onclick="toggleBionic()"><b>Bi</b>onic</button>
-      <button class="r-btn" onclick="setRTheme('light')">☀️</button>
-      <button class="r-btn" onclick="setRTheme('sepia')">📜</button>
-      <button class="r-btn" onclick="setRTheme('night')">🌙</button>
+</span>
+      <button class="r-btn" onclick="setRTheme('light')">☀️ Light</button>
+      <button class="r-btn" onclick="setRTheme('sepia')">📜 Sepia</button>
+      <button class="r-btn" onclick="setRTheme('night')">🌙 Dark</button>
+
     </div>
   </div>
   <div class="r-scroll" id="rScroll" onscroll="onReaderScroll()">
@@ -358,14 +363,19 @@ async function openReader(id){
   const data = await (await fetch('/api/books/' + id + '/read')).json();
   if(data.error){ alert(data.error); closeReader(); return; }
   document.getElementById('rTitle').textContent = data.title + ' (' + data.format + ')'; rMode = data.mode;
-  if(data.mode === 'pdf'){
-    document.getElementById('rTextControls').style.display = 'none'; document.getElementById('rBottom').style.display = 'none';
+    if(data.mode === 'pdf'){
+    document.getElementById('rTextControls').style.display = 'flex';
+    document.getElementById('rTextOnlyBtns').style.display = 'none';
+    document.getElementById('rBottom').style.display = 'none';
     document.getElementById('rScroll').style.padding = '0'; document.getElementById('rContent').style.maxWidth = '100%'; document.getElementById('rContent').style.height = '100%';
     document.getElementById('rContent').innerHTML = '<iframe class="r-pdf" src="' + data.url + '"></iframe>';
     if((data.progress || 0) === 0) queueSaveProgress(10, 'pdf');
     return;
   }
-  document.getElementById('rTextControls').style.display = 'flex'; document.getElementById('rBottom').style.display = 'flex';
+  document.getElementById('rTextOnlyBtns').style.display = 'flex';
+  document.getElementById('rTextControls').style.display = 'flex';
+  document.getElementById('rTextOnlyBtns').style.display = 'flex';
+  document.getElementById('rBottom').style.display = 'flex';
   document.getElementById('rScroll').style.padding = '1.5rem 1.2rem 4rem'; document.getElementById('rContent').style.maxWidth = '680px'; document.getElementById('rContent').style.height = 'auto';
   curChapters = data.chapters || [];
   if(!curChapters.length){ document.getElementById('rContent').innerHTML = '<p>No readable text found.</p>'; return; }
