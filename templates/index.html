@@ -131,6 +131,7 @@
     <div class="h-actions">
       <button class="btn btn-p" onclick="document.getElementById('dz').classList.toggle('open')">+ <span class="btn-lbl">Upload</span></button>
       <button class="btn" onclick="document.getElementById('recallBox').classList.toggle('open')" title="Toggle Daily Recall">✨</button>
+      <button class="btn" onclick="runDeduplicate()" title="Curata dublurile">🧹 <span class="btn-lbl">Clean</span></button>
       <button class="btn" id="tBtn" onclick="toggleTheme()">Dark</button>
     </div>
   </header>
@@ -294,7 +295,17 @@ function upSel(){ const f=document.getElementById('fIn').files; if(f.length)send
 async function send(fl){
   const fd=new FormData(); fd.append('genre',document.getElementById('uGenre').value||'General');
   for(const f of fl) fd.append('files',f);
-  await fetch('/api/upload',{method:'POST',body:fd}); document.getElementById('fIn').value=''; load();
+  const res = await (await fetch('/api/upload',{method:'POST',body:fd})).json();
+  document.getElementById('fIn').value='';
+  alert(`Upload complete:\n• New books added: ${res.added}\n• New formats attached: ${res.merged}\n• Duplicates skipped: ${res.skipped}`);
+  load();
+}
+
+async function runDeduplicate(){
+  if(!confirm('Curatam dublurile si fisierele mutate in carantina din baza de date?')) return;
+  const res = await (await fetch('/api/deduplicate', {method:'POST'})).json();
+  alert(`Curatare finalizata!\n• Carti dublate unificate: ${res.merged_books}\n• Intrari orfane (fisiere mutate) sterse: ${res.removed_orphans}`);
+  load();
 }
 
 function openM(id){
