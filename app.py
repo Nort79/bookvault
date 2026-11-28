@@ -43,10 +43,10 @@ def sanitize_filename(filename: str) -> str:
     return f"{stem}{p.suffix.lower()}"
 
 def is_author_folder(name: str) -> bool:
-    clean = name.split("/")[0].strip()
+    clean = next(iter(name.split("/")), "").strip()
     if not clean or clean.lower() in KNOWN_GENRES or any(c.isdigit() for c in clean): return False
     words = [w for w in re.split(r"[\s\.]+", clean) if w]
-    return 2 <= len(words) <= 3 and all(w[0].isupper() for w in words if w.isalpha())
+    return 2 <= len(words) <= 3 and all(w.isupper() for w in words if w.isalpha())
 
 def clean_title_str(raw: str) -> str:
     s = re.sub(r"\[.*?\]", " ", raw)
@@ -95,17 +95,28 @@ def init_db():
             color TEXT DEFAULT 'yellow',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
 
+def normalize_author_tokens(author: str) -> str:
+    a = unicodedata.normalize("NFKD", author or "").encode("ascii", "ignore").decode("ascii").lower()
+    tokens = sorted(re.sub(r"[^a-z0-9\s]", " ", a).split())
+    return " ".join(tokens)
+
 def normalize_title(title: str, author: str = "") -> str:
     t = unicodedata.normalize("NFKD", clean_title_str(title)).encode("ascii", "ignore").decode("ascii").lower()
-    a = unicodedata.normalize("NFKD", author).encode("ascii", "ignore").decode("ascii").lower()
-    if a and a != "unknown author": t = t.replace(a, " ")
-    return " ".join(re.sub(r"[^a-zA-Z0-9\s]", " ", t).split())
+    a = unicodedata.normalize("NFKD", author or "").encode("ascii", "ignore").decode("ascii").lower()
+    if a and a != "unknown author":
+        for tok in re.sub(r"[^a-z0-9\s]", " ", a).split():
+            if len(tok) > 2:
+                t = re.sub(rf"\b{re.escape(tok)}\b", " ", t)
+    t_clean = " ".join(re.sub(r"[^a-z0-9\s]", " ", t).split())
+    a_clean = normalize_author_tokens(author) if (author and author != "Unknown Author") else ""
+    return f"{t_clean}::{a_clean}" if a_clean else t_clean
+
 
 def clean_filename_info(filename: str):
     raw_stem = Path(filename).stem
-    if " - " in raw_stem:
-        parts = [p.strip() for p in raw_stem.split(" - ", 1)]
-        return clean_title_str(parts[1]), clean_author_str(parts[0])
+    left, _, right = raw_stem.partition(" - ")
+    if right:
+        return clean_title_str(right), clean_author_str(left)
     return clean_title_str(raw_stem), "Unknown Author"
 
 def generate_placeholder_cover(title: str, author: str, out_path: Path):
@@ -147,9 +158,9 @@ def extract_metadata(filepath: Path, temp_cover: Path):
         elif ext == ".epub":
             book = epub.read_epub(str(filepath))
             tm, am, sm = book.get_metadata("DC", "title"), book.get_metadata("DC", "creator"), book.get_metadata("DC", "subject")
-            if tm and tm[0] and tm[0][0]: title = clean_title_str(str(tm[0][0]))
-            if am and am[0] and am[0][0]: author = clean_author_str(str(am[0][0]))
-            if sm: extra_text += " " + " ".join(str(s[0]) for s in sm if s)
+            if tm: title = clean_title_str(str(next(iter(next(iter(tm))))))
+            if am: author = clean_author_str(str(next(iter(next(iter(am))))))
+            if sm: extra_text += " " + " ".join(str(s) for s in sm if s)
             for item in book.get_items():
                 if (item.get_type() == ebooklib.ITEM_COVER or "cover" in item.get_name().lower()) and item.get_name().lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
                     temp_cover.write_bytes(item.get_content()); has_cover = True; break
@@ -174,35 +185,41 @@ def extract_metadata(filepath: Path, temp_cover: Path):
             extra_text += " " + " ".join(p.text for p in doc.paragraphs[:15])[:1500]
     except Exception: pass
     return title, author, has_cover, extra_text
-
-def index_file(filepath: Path, genre_override: str = None):
+def index_file(filepath: Path, genre_override: str = None) -> str:
     ext = filepath.suffix.lower()
-    if ext not in SUPPORTED_EXTS: return
+    if ext not in SUPPORTED_EXTS: return "unsupported"
     rel_folder = filepath.parent.relative_to(BOOKS_DIR)
     raw_folder = str(rel_folder).replace("\\", "/") if str(rel_folder) != "." else "General"
-    folder_author = clean_author_str(raw_folder.split("/")[0].strip()) if is_author_folder(raw_folder) else None
+    folder_author = clean_author_str(next(iter(raw_folder.split("/")), "").strip()) if is_author_folder(raw_folder) else None
     inferred = "General" if folder_author else raw_folder
     temp_cover = COVERS_DIR / f"tmp_{md5_short(str(filepath), 12)}.jpg"
     title, author, has_cover, extra_text = extract_metadata(filepath, temp_cover)
     if folder_author and folder_author != "Unknown Author" and author == "Unknown Author": author = folder_author
     genre = genre_override.strip() if (genre_override and genre_override.strip() and genre_override.strip() != "General") else guess_genre(f"{title} {extra_text}", inferred)
     norm_key = normalize_title(title, author) or normalize_title(filepath.stem)
+    title_only_key = normalize_title(title, "")
     rel_path, fmt = filepath.relative_to(BASE_DIR).as_posix(), ext.lstrip(".").upper()
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM books WHERE norm_key = ?", (norm_key,)).fetchone()
+        row = conn.execute("SELECT * FROM books WHERE norm_key = ? OR norm_key = ? OR norm_key LIKE ?",
+                           (norm_key, title_only_key, f"{title_only_key}::%")).fetchone()
         if row is None:
-            cname = f"{norm_key[:35].replace(' ', '_')}_{md5_short(norm_key, 8)}.jpg"
+            cname = f"{re.sub(r'[^a-z0-9_]', '_', norm_key[:35])}_{md5_short(norm_key, 8)}.jpg"
             fcover = COVERS_DIR / cname
             if has_cover and temp_cover.exists(): shutil.move(str(temp_cover), str(fcover))
             else: generate_placeholder_cover(title, author, fcover)
             conn.execute("INSERT INTO books (norm_key, title, author, genre, cover, formats) VALUES (?, ?, ?, ?, ?, ?)",
                          (norm_key, title, author, genre, f"covers/{cname}", json.dumps([{"ext": fmt, "path": rel_path}])))
+            return "added"
         else:
             if temp_cover.exists(): temp_cover.unlink()
-            formats = [f for f in json.loads(row["formats"]) if f["ext"] != fmt]
+            existing_formats = json.loads(row["formats"])
+            if any(f["ext"] == fmt and (BASE_DIR / f["path"]).exists() for f in existing_formats):
+                return "duplicate"
+            formats = [f for f in existing_formats if f["ext"] != fmt]
             formats.append({"ext": fmt, "path": rel_path})
             new_author = author if (row["author"] == "Unknown Author" and author != "Unknown Author") else row["author"]
             conn.execute("UPDATE books SET formats = ?, author = ? WHERE id = ?", (json.dumps(formats), new_author, row["id"]))
+            return "merged_format"
 
 def strip_html_to_paragraphs(raw_html: str):
     clean = re.sub(r"<(script|style).*?>.*?</\1>", "", raw_html, flags=re.DOTALL | re.IGNORECASE)
@@ -214,7 +231,7 @@ def strip_html_to_paragraphs(raw_html: str):
 def parse_epub_chapters(filepath: Path):
     book = epub.read_epub(str(filepath))
     chapters = []
-    spine_ids = [item[0] for item in book.spine]
+    spine_ids = [next(iter(item)) for item in book.spine]
     items_map = {item.get_id(): item for item in book.get_items()}
     ordered = [items_map[sid] for sid in spine_ids if sid in items_map] or list(book.get_items_of_type(ebooklib.ITEM_DOCUMENT))
     for item in ordered:
@@ -231,16 +248,23 @@ def parse_pdf_chapters(filepath: Path):
     doc = fitz.open(str(filepath))
     chapters = []
     pages_per_ch = 15
+    noise_re = re.compile(r"^(oceanofpdf\.com|www\.\S+|https?://\S+|pagina\s+\d+|page\s+\d+)$", re.IGNORECASE)
     for start in range(0, len(doc), pages_per_ch):
         end = min(start + pages_per_ch, len(doc))
         paras = []
         for pno in range(start, end):
             blocks = doc[pno].get_text("blocks")
             for b in blocks:
-                if b[6] == 0:
-                    txt = re.sub(r"-\s*\n\s*", "", b[4])
-                    txt = " ".join(txt.split()).strip()
-                    if txt and not txt.isdigit():
+             b_iter = iter(b)
+             next(b_iter); next(b_iter); next(b_iter); next(b_iter)
+             txt = next(b_iter)
+             next(b_iter)
+             b_type = next(b_iter)
+             if b_type == 0:
+                 txt = re.sub(r"-\s*\n\s*", "", txt)
+
+                 txt = " ".join(txt.split()).strip()
+                 if txt and not txt.isdigit() and not noise_re.match(txt):
                         paras.append(txt)
         if paras:
             chapters.append({
@@ -279,7 +303,6 @@ def parse_book_for_reader(filepath: Path):
             return {"mode": "text", "chapters": chapters}
         return {"mode": "pdf", "url": "/" + filepath.relative_to(BASE_DIR).as_posix()}
     return {"mode": "unsupported"}
-
 
 @app.route("/")
 def home(): return render_template("index.html")
@@ -338,51 +361,109 @@ def api_upload():
     safe_dir = re.sub(r'[<>:"/\\|?*]', "", genre)
     tdir = BOOKS_DIR / safe_dir if safe_dir != "General" else BOOKS_DIR
     tdir.mkdir(parents=True, exist_ok=True)
+    added, merged, skipped = 0, 0, 0
     for f in request.files.getlist("files"):
         if f.filename and Path(f.filename).suffix.lower() in SUPPORTED_EXTS:
             dest = tdir / sanitize_filename(f.filename)
-            f.save(dest); index_file(dest, genre_override=genre)
-    return jsonify({"status": "ok"})
+            is_new_file = not dest.exists()
+            if is_new_file:
+                f.save(dest)
+            res = index_file(dest, genre_override=genre)
+            if res == "added": added += 1
+            elif res == "merged_format": merged += 1
+            else:
+                skipped += 1
+                if is_new_file and dest.exists():
+                    dest.unlink(missing_ok=True)
+    return jsonify({"status": "ok", "added": added, "merged": merged, "skipped": skipped})
 
+@app.route("/api/deduplicate", methods=["POST"])
+def api_deduplicate():
+    merged_books, removed_orphans = 0, 0
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM books ORDER BY id ASC").fetchall()
+        groups = {}
+        for r in rows:
+            valid_fmts = [f for f in json.loads(r["formats"]) if (BASE_DIR / f["path"]).exists()]
+            if not valid_fmts:
+                conn.execute("DELETE FROM highlights WHERE book_id = ?", (r["id"],))
+                conn.execute("DELETE FROM books WHERE id = ?", (r["id"],))
+                removed_orphans += 1
+                continue
+            item = dict(r)
+            item["formats"] = json.dumps(valid_fmts)
+            t_key = normalize_title(r["title"], "")
+            a_key = normalize_author_tokens(r["author"]) if r["author"] != "Unknown Author" else ""
+            g_key = f"{t_key}::{a_key}" if a_key else t_key
+            groups.setdefault(g_key, []).append(item)
+
+        for g_key, items in groups.items():
+            items.sort(key=lambda x: (x["progress"] or 0, len(json.loads(x["formats"])), -x["id"]), reverse=True)
+            master = items[0]
+            fmt_map = {f["ext"]: f for f in json.loads(master["formats"])}
+            max_prog = master["progress"] or 0
+            best_pos = master["last_pos"] or ""
+            max_rating = master["rating"] or 0
+            best_author = master["author"]
+            notes_list = [master["notes"]] if master["notes"] else []
+            for dup in items[1:]:
+                if (dup["progress"] or 0) > max_prog:
+                    max_prog = dup["progress"] or 0
+                    best_pos = dup["last_pos"] or best_pos
+                max_rating = max(max_rating, dup["rating"] or 0)
+                if best_author == "Unknown Author" and dup["author"] != "Unknown Author":
+                    best_author = dup["author"]
+                if dup["notes"] and dup["notes"] not in notes_list:
+                    notes_list.append(dup["notes"])
+                for f in json.loads(dup["formats"]):
+                    if f["ext"] not in fmt_map:
+                        fmt_map[f["ext"]] = f
+                conn.execute("UPDATE highlights SET book_id = ? WHERE book_id = ?", (master["id"], dup["id"]))
+                conn.execute("DELETE FROM books WHERE id = ?", (dup["id"],))
+                merged_books += 1
+            conn.execute("""UPDATE books SET formats = ?, progress = ?, last_pos = ?, rating = ?, author = ?, notes = ?
+                            WHERE id = ?""",
+                         (json.dumps(list(fmt_map.values())), max_prog, best_pos, max_rating, best_author, "\n".join(notes_list), master["id"]))
+    return jsonify({"status": "ok", "merged_books": merged_books, "removed_orphans": removed_orphans})
 @app.route("/api/books/<int:bid>", methods=["POST"])
 def api_update(bid):
     with get_db() as conn:
         row = conn.execute("SELECT * FROM books WHERE id = ?", (bid,)).fetchone()
         if not row: return jsonify({"error": "Not found"}), 404
-        cover_rel = row["cover"]
+        cpath = row["cover"]
         cf = request.files.get("cover")
-        if cf and cf.filename and Path(cf.filename).suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-            cname = f"custom_{bid}_{md5_short(cf.filename, 6)}{Path(cf.filename).suffix.lower()}"
-            cf.save(COVERS_DIR / cname); cover_rel = f"covers/{cname}"
+        if cf and cf.filename:
+            cname = f"custom_{bid}_{md5_short(cf.filename, 6)}.jpg"
+            Image.open(cf.stream).convert("RGB").save(COVERS_DIR / cname, "JPEG", quality=88)
+            cpath = f"covers/{cname}"
         conn.execute("UPDATE books SET title=?, author=?, genre=?, status=?, rating=?, notes=?, cover=? WHERE id=?",
-                     (request.form.get("title") or row["title"], request.form.get("author") or "Unknown Author",
-                      request.form.get("genre") or "General", request.form.get("status", "Unread"),
-                      int(request.form.get("rating", 0)), request.form.get("notes", ""), cover_rel, bid))
+                     (request.form.get("title", row["title"]), request.form.get("author", row["author"]),
+                      request.form.get("genre", row["genre"]), request.form.get("status", row["status"]),
+                      int(request.form.get("rating", row["rating"])), request.form.get("notes", row["notes"]), cpath, bid))
     return jsonify({"status": "ok"})
+
+@app.route("/api/books/<int:bid>", methods=["DELETE"])
+def api_delete(bid):
+    with get_db() as conn: conn.execute("DELETE FROM books WHERE id = ?", (bid,))
+    return jsonify({"status": "ok"})
+
 @app.route("/api/highlights", methods=["GET", "POST"])
 def api_highlights():
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        bid = int(data.get("book_id", 0))
-        quote_txt = str(data.get("quote", "")).strip()
-        note_txt = str(data.get("note", "")).strip()
-        color = str(data.get("color", "yellow")).strip()
-        if not bid or not quote_txt:
-            return jsonify({"error": "Missing quote"}), 400
+        d = request.get_json(silent=True) or {}
+        q = (d.get("quote") or "").strip()
+        if not q or not d.get("book_id"): return jsonify({"error": "Invalid"}), 400
         with get_db() as conn:
             conn.execute("INSERT INTO highlights (book_id, quote, note, color) VALUES (?, ?, ?, ?)",
-                         (bid, quote_txt, note_txt, color))
+                         (int(d["book_id"]), q, (d.get("note") or "").strip(), d.get("color", "yellow")))
         return jsonify({"status": "ok"})
     bid = request.args.get("book_id")
     with get_db() as conn:
         if bid:
-            rows = conn.execute("""SELECT h.*, b.title, b.author FROM highlights h
-                                   JOIN books b ON h.book_id = b.id
-                                   WHERE h.book_id = ? ORDER BY h.id DESC""", (int(bid),)).fetchall()
+            rows = conn.execute("SELECT * FROM highlights WHERE book_id = ? ORDER BY id DESC", (int(bid),)).fetchall()
         else:
             rows = conn.execute("""SELECT h.*, b.title, b.author FROM highlights h
-                                   JOIN books b ON h.book_id = b.id
-                                   ORDER BY h.id DESC""").fetchall()
+                                   JOIN books b ON h.book_id = b.id ORDER BY h.id DESC""").fetchall()
     return jsonify([dict(r) for r in rows])
 
 @app.route("/api/highlights/<int:hid>", methods=["DELETE"])
@@ -394,111 +475,34 @@ def api_delete_highlight(hid):
 @app.route("/api/recall")
 def api_recall():
     with get_db() as conn:
-        rows = conn.execute("""SELECT h.*, b.title, b.author FROM highlights h
-                               JOIN books b ON h.book_id = b.id
+        rows = conn.execute("""SELECT h.id, h.quote, h.note, h.created_at, b.id AS book_id, b.title, b.author
+                               FROM highlights h JOIN books b ON h.book_id = b.id
                                ORDER BY RANDOM() LIMIT 5""").fetchall()
     return jsonify([dict(r) for r in rows])
 
-@app.route("/api/books/<int:bid>", methods=["DELETE"])
-def api_delete(bid):
-    with get_db() as conn: conn.execute("DELETE FROM books WHERE id = ?", (bid,))
-    return jsonify({"status": "ok"})
-MIME_MAP = {
-    "EPUB": "application/epub+zip",
-    "PDF": "application/pdf",
-    "MOBI": "application/x-mobipocket-ebook",
-    "DOCX": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-}
-
-def opds_response(xml_body: str):
-    return Response(xml_body, mimetype="application/atom+xml;profile=opds-catalog;charset=utf-8")
-
-def xml_esc(s: str) -> str:
-    return html.escape(str(s or ""), quote=True)
-
 @app.route("/opds")
-def opds_root():
-    xml = """<?xml version="1.0" encoding="UTF-8"?>
-<feed xmlns="http://w3.org" xmlns:opds="http://opds-spec.org">
-  <id>urn:bookvault:root</id>
-  <title>BookVault Library</title>
-  <updated>2026-11-27T00:00:00Z</updated>
-  <link rel="self" href="/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
-  <link rel="start" href="/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
-  <link rel="search" href="/opds/opensearch.xml" type="application/opensearchdescription+xml"/>
-  <entry><title>All Books (A-Z)</title><id>urn:bookvault:all</id><link href="/opds/books" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/></entry>
-  <entry><title>Currently Reading</title><id>urn:bookvault:reading</id><link href="/opds/books?status=Reading" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/></entry>
-  <entry><title>Browse by Genre</title><id>urn:bookvault:genres</id><link href="/opds/genres" type="application/atom+xml;profile=opds-catalog;kind=navigation"/></entry>
-  <entry><title>Browse by Author</title><id>urn:bookvault:authors</id><link href="/opds/authors" type="application/atom+xml;profile=opds-catalog;kind=navigation"/></entry>
-</feed>"""
-    return opds_response(xml)
-
-@app.route("/opds/opensearch.xml")
-def opds_opensearch():
-    xml = """<?xml version="1.0" encoding="UTF-8"?>
-<OpenSearchDescription xmlns="http://a9.com">
-  <ShortName>BookVault</ShortName>
-  <Url type="application/atom+xml;profile=opds-catalog;kind=acquisition" template="/opds/books?q={searchTerms}"/>
-</OpenSearchDescription>"""
-    return Response(xml, mimetype="application/opensearchdescription+xml")
-
-@app.route("/opds/genres")
-def opds_genres():
-    with get_db() as conn:
-        rows = conn.execute("SELECT genre, COUNT(*) as cnt FROM books GROUP BY genre ORDER BY genre COLLATE NOCASE ASC").fetchall()
-    entries = [f'  <entry><title>{xml_esc(r["genre"] or "General")} ({r["cnt"]})</title><id>urn:bv:g:{idx}</id><link href="/opds/books?genre={quote(r["genre"] or "General")}" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/></entry>' for idx, r in enumerate(rows)]
-    return opds_response(f'<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://w3.org">\n  <id>urn:bookvault:genres</id><title>Genres</title>\n  <link rel="start" href="/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>\n' + "\n".join(entries) + "\n</feed>")
-
-@app.route("/opds/authors")
-def opds_authors():
-    with get_db() as conn:
-        rows = conn.execute("SELECT author, COUNT(*) as cnt FROM books GROUP BY author ORDER BY author COLLATE NOCASE ASC").fetchall()
-    entries = [f'  <entry><title>{xml_esc(r["author"] or "Unknown Author")} ({r["cnt"]})</title><id>urn:bv:a:{idx}</id><link href="/opds/books?author={quote(r["author"] or "Unknown Author")}" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/></entry>' for idx, r in enumerate(rows)]
-    return opds_response(f'<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://w3.org">\n  <id>urn:bookvault:authors</id><title>Authors</title>\n  <link rel="start" href="/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>\n' + "\n".join(entries) + "\n</feed>")
-
-@app.route("/opds/books")
-def opds_books():
-    page = max(1, int(request.args.get("page", 1)))
-    per_page, offset = 30, (page - 1) * 30
-    genre, author, status, q = [request.args.get(k, "").strip() for k in ("genre", "author", "status", "q")]
-    where, params = [], []
-    if genre: where.append("genre = ?"); params.append(genre)
-    if author: where.append("author = ?"); params.append(author)
-    if status: where.append("status = ?"); params.append(status)
-    if q: where.append("(title LIKE ? OR author LIKE ? OR genre LIKE ?)"); params.extend([f"%{q}%"]*3)
-    w_sql = ("WHERE " + " AND ".join(where)) if where else ""
-    with get_db() as conn:
-        total = conn.execute(f"SELECT COUNT(*) FROM books {w_sql}", params).fetchone()[0]
-        rows = conn.execute(f"SELECT * FROM books {w_sql} ORDER BY title COLLATE NOCASE ASC LIMIT ? OFFSET ?", params + [per_page, offset]).fetchall()
-    base_qs = "&".join(f"{k}={quote(v)}" for k, v in [("genre", genre), ("author", author), ("status", status), ("q", q)] if v)
-    prefix = f"/opds/books?{base_qs}&" if base_qs else "/opds/books?"
-    next_link = f'  <link rel="next" href="{prefix}page={page+1}" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>' if offset + per_page < total else ""
+def opds_catalog():
+    with get_db() as conn: rows = conn.execute("SELECT * FROM books ORDER BY title COLLATE NOCASE ASC").fetchall()
     entries = []
     for r in rows:
-        acq = "\n".join(f'    <link rel="http://opds-spec.org" href="/{"/".join(quote(p) for p in f["path"].split("/"))}" type="{MIME_MAP.get(f["ext"], "application/octet-stream")}"/>' for f in json.loads(r["formats"]))
-        cov = f'    <link rel="http://opds-spec.org" href="/{r["cover"]}" type="image/jpeg"/>\n    <link rel="http://opds-spec.org/thumbnail" href="/{r["cover"]}" type="image/jpeg"/>' if r["cover"] else ""
-        entries.append(f'  <entry><title>{xml_esc(r["title"])}</title><id>urn:bv:b:{r["id"]}</id><author><name>{xml_esc(r["author"])}</name></author><summary type="text">{xml_esc(r["genre"])}</summary>\n{cov}\n{acq}\n  </entry>')
-    return opds_response(f'<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://w3.org">\n  <id>urn:bv:p{page}</id><title>Books (Page {page})</title>\n  <link rel="start" href="/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>\n{next_link}\n' + "\n".join(entries) + "\n</feed>")
-
-def get_local_ip():
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80)); ip = s.getsockname()[0]; s.close()
-        return ip
-    except Exception: return "127.0.0.1"
+        links = ""
+        for f in json.loads(r["formats"]):
+            mime = {"EPUB": "application/epub+zip", "PDF": "application/pdf", "MOBI": "application/x-mobipocket-ebook"}.get(f["ext"], "application/octet-stream")
+            links += f'<link rel="http://opds-spec.org" href="/{quote(f["path"])}" type="{mime}"/>'
+        entries.append(f"<entry><title>{html.escape(r['title'])}</title><id>urn:bookvault:{r['id']}</id><author><name>{html.escape(r['author'])}</name></author>{links}</entry>")
+    xml = f'<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://w3.org"><id>urn:bookvault:catalog</id><title>BookVault OPDS</title>{"".join(entries)}</feed>'
+    return Response(xml, mimetype="application/atom+xml;profile=opds-catalog;kind=acquisition")
 
 if __name__ == "__main__":
     init_db()
-    with get_db() as c: cnt = c.execute("SELECT COUNT(*) FROM books").fetchone()[0]
-    if cnt == 0:
-        for r, _, fs in os.walk(BOOKS_DIR):
-            for fn in sorted(fs):
-                if Path(fn).suffix.lower() in SUPPORTED_EXTS: index_file(Path(r) / fn)
-    local_ip = get_local_ip()
-    print("\n" + "="*62)
-    print("  BOOKVAULT V2 IS RUNNING!")
-    print(f"  Laptop:            http://127.0.0.1:5000")
-    print(f"  Phone / Tablet:    http://{local_ip}:5000")
-    print(f"  PocketBook (OPDS): http://{local_ip}:5000/opds")
-    print("="*62 + "\n")
+    with get_db() as conn:
+        known_paths = {f["path"] for r in conn.execute("SELECT formats FROM books").fetchall() for f in json.loads(r["formats"])}
+    for p in BOOKS_DIR.rglob("*"):
+        if p.is_file() and p.suffix.lower() in SUPPORTED_EXTS:
+            if p.relative_to(BASE_DIR).as_posix() not in known_paths:
+                index_file(p)
+    ip = socket.gethostbyname(socket.gethostname())
+    print(f"\n BookVault V3 running at: http://127.0.0.1:5000  |  Phone/Tablet: http://{ip}:5000\n")
     app.run(host="0.0.0.0", port=5000, debug=False)
+
+
