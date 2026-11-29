@@ -6,12 +6,13 @@
 
 ## ✨ Features
 
-- **Integrated Touch Web Reader (EPUB, MOBI, DOCX, PDF):** Read directly in your browser with Light, Sepia, and Night themes, adjustable font size, line spacing, chapter navigation, and **Bionic Reading** mode.
-- **Highlights & Daily Recall (Readwise-Style):** Select any passage while reading to save quotes with personal notes, review random highlights on your dashboard daily, and export them as Markdown.
-- **Automatic Progress Sync:** Remembers your exact reading position and percentage across all devices in your local Wi-Fi network.
-- **Native PocketBook E-Ink Support (OPDS Server):** Built-in `/opds` catalog feed to browse by Title, Genre, Author, or Search and download books wirelessly directly onto **PocketBook** devices.
-- **Mobile & Tablet Ready (PWA):** Responsive drawer navigation and installable on iOS/Android home screens as a standalone app.
-- **Smart Library Management:** Drag & drop multi-file upload, automatic cover extraction, multi-format deduplication (`EPUB` + `PDF` + `MOBI` + `DOCX` grouped on a single card), ratings, and Dark/Light UI modes.
+- **Multi-Format Library & Web Reader:** Native support for **EPUB, PDF, MOBI, DOCX, TXT, and MD** files with built-in browser reading (Light, Sepia, Dark themes, Bionic Reading mode, adjustable font size & line spacing).
+- **Windows "Open With" Universal Reader (`Open_with_BookVault.bat`):** Open any external document directly from Windows Explorer into the Web Reader in temporary mode without cluttering your main library database.
+- **Clean Print & PDF Export:** Built-in `🖨️ Print` mode (`@media print`) that strips away UI controls to print or export clean, book-formatted pages.
+- **Smart Author & Genre Separation:** Automatic folder scanning that distinguishes author directories from literary genres, extracts embedded covers, and prevents duplicate entries.
+- **Daily Recall & Highlights:** Save favorite quotes and reading notes while reading, review them via Daily Recall, and copy formatted Markdown snippets with one click.
+- **OPDS Catalog Server (`/opds`):** Wirelessly browse and download books directly onto E-Ink readers like PocketBook or KOReader over your local network.
+- **Self-Hosted & Lightweight:** Built with Python 3, Flask, SQLite, and Vanilla HTML/CSS/JS — zero cloud dependencies, 100% local privacy.
 
 ## 🚀 Quick Start
 
