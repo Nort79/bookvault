@@ -42,11 +42,17 @@ def sanitize_filename(filename: str) -> str:
     stem = re.sub(r"\s+", " ", stem) or "book"
     return f"{stem}{p.suffix.lower()}"
 
+GENRE_WORDS = {"fiction", "history", "istorie", "adventure", "aventuri", "classic", "clasic", "horror", "romance", "fantasy", "poetry", "poezie", "biography", "biografii", "memoirs", "memorii", "science", "stiinta", "philosophy", "filozofie", "psychology", "psihologie", "religion", "religie", "thriller", "mystery", "drama", "art", "business", "children", "copii", "general", "crusades", "cruciade", "gothic", "beletristica", "tehnica", "books", "carti", "diverse", "seria"}
+
 def is_author_folder(name: str) -> bool:
     clean = next(iter(name.split("/")), "").strip()
-    if not clean or clean.lower() in KNOWN_GENRES or any(c.isdigit() for c in clean): return False
-    words = [w for w in re.split(r"[\s\.]+", clean) if w]
-    return 2 <= len(words) <= 3 and all(w.isupper() for w in words if w.isalpha())
+    low = clean.lower()
+    if not clean or low in KNOWN_GENRES or any(c.isdigit() for c in clean):
+        return False
+    words = [w for w in re.split(r"[\s\.\-]+", low) if w]
+    if any(w in GENRE_WORDS for w in words):
+        return False
+    return 2 <= len(words) <= 4
 
 def clean_title_str(raw: str) -> str:
     s = re.sub(r"\[.*?\]", " ", raw)
@@ -63,7 +69,9 @@ def clean_author_str(raw: str) -> str:
     return a
 
 def guess_genre(text_blob: str, folder_hint: str = "General") -> str:
-    if folder_hint and folder_hint != "General" and not is_author_folder(folder_hint): return folder_hint
+    clean_hint = folder_hint.lstrip("_").strip() if folder_hint else "General"
+    if clean_hint and clean_hint != "General" and not is_author_folder(clean_hint):
+        return clean_hint
     low = unicodedata.normalize("NFKD", text_blob).encode("ascii", "ignore").decode("ascii").lower()
     for genre, keywords in GENRE_RULES.items():
         if any(kw in low for kw in keywords): return genre
@@ -194,7 +202,7 @@ def index_file(filepath: Path, genre_override: str = None) -> str:
     inferred = "General" if folder_author else raw_folder
     temp_cover = COVERS_DIR / f"tmp_{md5_short(str(filepath), 12)}.jpg"
     title, author, has_cover, extra_text = extract_metadata(filepath, temp_cover)
-    if folder_author and folder_author != "Unknown Author" and author == "Unknown Author": author = folder_author
+    if folder_author and folder_author != "Unknown Author": author = folder_author
     genre = genre_override.strip() if (genre_override and genre_override.strip() and genre_override.strip() != "General") else guess_genre(f"{title} {extra_text}", inferred)
     norm_key = normalize_title(title, author) or normalize_title(filepath.stem)
     title_only_key = normalize_title(title, "")
@@ -381,6 +389,20 @@ def api_upload():
 def api_deduplicate():
     merged_books, removed_orphans = 0, 0
     with get_db() as conn:
+        for r in conn.execute("SELECT id, title, author, genre, formats FROM books").fetchall():
+            g = (r["genre"] or "").strip()
+            if is_author_folder(g):
+                fixed_author = clean_author_str(g)
+                fmts = json.loads(r["formats"])
+                folder_hint = "General"
+                if fmts:
+                    parts = Path(fmts[0]["path"]).parts
+                    if len(parts) > 2 and not is_author_folder(parts[1]):
+                        folder_hint = parts[1]
+                fixed_genre = guess_genre(r["title"], folder_hint)
+                conn.execute("UPDATE books SET author = ?, genre = ? WHERE id = ?", (fixed_author, fixed_genre, r["id"]))
+            elif g.startswith("_"):
+                conn.execute("UPDATE books SET genre = ? WHERE id = ?", (g.lstrip("_").strip() or "General", r["id"]))
         rows = conn.execute("SELECT * FROM books ORDER BY id ASC").fetchall()
         groups = {}
         for r in rows:
