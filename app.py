@@ -1,7 +1,7 @@
 ﻿import os, re, json, shutil, sqlite3, unicodedata, hashlib, socket, html
 from pathlib import Path
 from urllib.parse import quote
-from flask import Flask, request, jsonify, send_from_directory, render_template, Response
+from flask import Flask, request, jsonify, send_from_directory, render_template, Response, redirect, send_file
 from PIL import Image, ImageDraw, ImageFont
 import fitz, ebooklib, mobi
 from ebooklib import epub
@@ -13,7 +13,8 @@ BOOKS_DIR = BASE_DIR / "books"
 COVERS_DIR = BASE_DIR / "covers"
 STATIC_DIR = BASE_DIR / "static"
 DB_PATH = BASE_DIR / "library.db"
-SUPPORTED_EXTS = {".pdf", ".epub", ".mobi", ".docx"}
+SUPPORTED_EXTS = {".pdf", ".epub", ".mobi", ".docx", ".txt", ".md"}
+EXTERNAL_DOCS = {}
 
 BOOKS_DIR.mkdir(exist_ok=True)
 COVERS_DIR.mkdir(exist_ok=True)
@@ -305,11 +306,22 @@ def parse_book_for_reader(filepath: Path):
         chunk_size = 50
         chapters = [{"title": f"Part {i//chunk_size + 1}", "paragraphs": paras[i:i+chunk_size]} for i in range(0, len(paras), chunk_size)]
         return {"mode": "text", "chapters": chapters}
+    elif ext in {".txt", ".md"}:
+        raw = filepath.read_text(encoding="utf-8", errors="ignore")
+        paras = [" ".join(line.split()) for line in raw.splitlines() if line.strip()]
+        chunk_size = 50
+        chapters = [{"title": f"Part {i//chunk_size + 1}", "paragraphs": paras[i:i+chunk_size]} for i in range(0, len(paras), chunk_size)]
+        return {"mode": "text", "chapters": chapters}
+
     elif ext == ".pdf":
         chapters = parse_pdf_chapters(filepath)
         if chapters:
             return {"mode": "text", "chapters": chapters}
-        return {"mode": "pdf", "url": "/" + filepath.relative_to(BASE_DIR).as_posix()}
+        try:
+            url = "/" + filepath.relative_to(BASE_DIR).as_posix()
+        except ValueError:
+            url = f"/api/external-raw?path={quote(str(filepath))}"
+        return {"mode": "pdf", "url": url}
     return {"mode": "unsupported"}
 
 @app.route("/")
@@ -514,6 +526,38 @@ def opds_catalog():
         entries.append(f"<entry><title>{html.escape(r['title'])}</title><id>urn:bookvault:{r['id']}</id><author><name>{html.escape(r['author'])}</name></author>{links}</entry>")
     xml = f'<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://w3.org"><id>urn:bookvault:catalog</id><title>BookVault OPDS</title>{"".join(entries)}</feed>'
     return Response(xml, mimetype="application/atom+xml;profile=opds-catalog;kind=acquisition")
+
+@app.route("/open-external")
+def open_external_page():
+    file_path = request.args.get("file", "").strip().strip('"')
+    if not file_path or not os.path.exists(file_path):
+        return "Fisierul nu a fost gasit pe disc.", 404
+    ext_id = f"ext_{abs(hash(file_path))}"
+    p = Path(file_path).resolve()
+    EXTERNAL_DOCS[ext_id] = str(p)
+    return redirect(f"/?open_ext={ext_id}")
+
+@app.route("/api/external/<ext_id>/read")
+def api_read_external(ext_id):
+    fp_str = EXTERNAL_DOCS.get(ext_id)
+    if not fp_str or not os.path.exists(fp_str):
+        return jsonify({"error": "External file not found"}), 404
+    fp = Path(fp_str)
+    data = parse_book_for_reader(fp)
+    data["format"] = fp.suffix.lower().lstrip(".").upper()
+    data["title"] = fp.stem
+    data["author"] = "Document Extern (Temporar)"
+    data["progress"] = 0
+    data["last_pos"] = ""
+    data["is_external"] = True
+    return jsonify(data)
+
+@app.route("/api/external-raw")
+def api_external_raw():
+    fp_str = request.args.get("path", "")
+    if not fp_str or not os.path.exists(fp_str):
+        return "Not found", 404
+    return send_file(fp_str)
 
 if __name__ == "__main__":
     init_db()
