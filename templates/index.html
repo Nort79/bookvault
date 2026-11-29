@@ -106,6 +106,9 @@
     .grid { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:0.8rem; }
     .btn-lbl { display:none; }
   }
+.tts-bar{display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--brd);font-size:.82rem}
+.tts-bar.open{display:flex}
+.tts-active{background:rgba(250,204,21,.28);border-radius:6px;padding:4px 8px;transition:background .2s}
 
 @media print {
   body * { visibility: hidden; }
@@ -222,9 +225,24 @@
       <button class="r-btn" onclick="setRTheme('sepia')">📜 Sepia</button>
       <button class="r-btn" onclick="setRTheme('night')">🌙 Dark</button>
       <button class="r-btn" onclick="printDoc()" title="Print / Save as PDF">🖨️ Print</button>
+      <button class="r-btn" id="ttsToggleBtn" onclick="toggleTTSBar()">🎧 Listen</button>
 
     </div>
   </div>
+    <div class="tts-bar" id="ttsBar">
+      <button class="r-btn" id="ttsPlayBtn" onclick="ttsPlayPause()">▶ Play</button>
+      <button class="r-btn" onclick="ttsStop()">⏹ Stop</button>
+      <select id="ttsVoice" class="r-btn" style="max-width:220px;" onchange="localStorage.setItem('bv_voice', this.value)"></select>
+      <select id="ttsRate" class="r-btn" onchange="localStorage.setItem('bv_rate', this.value)">
+        <option value="0.85">0.85x</option>
+        <option value="1" selected>1.0x</option>
+        <option value="1.15">1.15x</option>
+        <option value="1.3">1.3x</option>
+        <option value="1.5">1.5x</option>
+      </select>
+      <span id="ttsStatus" style="color:var(--mut);margin-left:auto;">Gata de citire</span>
+    </div>
+
   <div class="r-scroll" id="rScroll" onscroll="onReaderScroll()">
     <div class="r-content" id="rContent"></div>
                 <div class="hl-bar" id="hlBar">
@@ -362,7 +380,7 @@ function setRTheme(th){ document.getElementById('reader').setAttribute('data-rth
 setRTheme(localStorage.getItem('bv_rtheme') || 'light');
 
 function applyReaderTypography(){
-  const el = document.getElementById('rContent');
+  const el = document.getElementById('rScroll');
   el.style.fontSize = rFontSize + 'px'; el.style.lineHeight = rLineHeight;
   document.getElementById('bionicBtn').classList.toggle('active', rBionic);
 }
@@ -387,8 +405,8 @@ async function openReader(id){
     document.getElementById('rTextControls').style.display = 'flex';
     document.getElementById('rTextOnlyBtns').style.display = 'none';
     document.getElementById('rBottom').style.display = 'none';
-    document.getElementById('rScroll').style.padding = '0'; document.getElementById('rContent').style.maxWidth = '100%'; document.getElementById('rContent').style.height = '100%';
-    document.getElementById('rContent').innerHTML = '<iframe class="r-pdf" src="' + data.url + '"></iframe>';
+    document.getElementById('rScroll').style.padding = '0'; document.getElementById('rScroll').style.maxWidth = '100%'; document.getElementById('rScroll').style.height = '100%';
+    document.getElementById('rContent').innerHTML = '<iframe class="r-pdf" style="height:82vh;" src="' + data.url + '"></iframe>';
     if((data.progress || 0) === 0) queueSaveProgress(10, 'pdf');
     return;
   }
@@ -396,7 +414,7 @@ async function openReader(id){
   document.getElementById('rTextControls').style.display = 'flex';
   document.getElementById('rTextOnlyBtns').style.display = 'flex';
   document.getElementById('rBottom').style.display = 'flex';
-  document.getElementById('rScroll').style.padding = '1.5rem 1.2rem 4rem'; document.getElementById('rContent').style.maxWidth = '680px'; document.getElementById('rContent').style.height = 'auto';
+  document.getElementById('rScroll').style.padding = '1.5rem 1.2rem 4rem'; document.getElementById('rContent').style.maxWidth = '680px';
   curChapters = data.chapters || [];
   if(!curChapters.length){ document.getElementById('rContent').innerHTML = '<p>No readable text found.</p>'; return; }
   document.getElementById('rChSelect').innerHTML = curChapters.map((c, i) => '<option value="' + i + '">' + (i+1) + '. ' + c.title + '</option>').join('');
@@ -409,7 +427,7 @@ function renderChapter(resetScroll = true, scrollRatio = 0){
   const ch = curChapters[curCh]; if(!ch) return;
   document.getElementById('rChSelect').value = curCh;
   document.getElementById('prevChBtn').disabled = curCh <= 0; document.getElementById('nextChBtn').disabled = curCh >= curChapters.length - 1;
-  document.getElementById('rContent').innerHTML = '<h2>' + toBionicText(ch.title) + '</h2>' + ch.paragraphs.map(p => '<p>' + toBionicText(p) + '</p>').join('');
+  document.getElementById('rContent').innerHTML = '<h2 onclick="ttsStartAt(this)">' + toBionicText(ch.title) + '</h2>' + ch.paragraphs.map(p => '<p onclick="ttsStartAt(this)">' + toBionicText(p) + '</p>').join('');
   applyReaderTypography();
   const sc = document.getElementById('rScroll');
   if(resetScroll){ setTimeout(() => { sc.scrollTop = Math.max(0, sc.scrollHeight - sc.clientHeight) * scrollRatio; updateProgressUI(); }, 30); }
@@ -428,6 +446,137 @@ function onReaderScroll(){ const info = updateProgressUI(); if(info && curBookId
 function queueSaveProgress(pct, posStr){ clearTimeout(saveTimer); saveTimer = setTimeout(() => fetch('/api/books/' + curBookId + '/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ progress: pct, last_pos: posStr }) }), 1500); }
 function closeReader(){ document.getElementById('reader').classList.remove('open'); document.getElementById('rContent').innerHTML = ''; load(); }
 let recallItems = [], recallIdx = 0, selectedQuote = '';
+let ttsPlaying = false, ttsPaused = false, ttsParaIdx = 0;
+
+function loadTTSVoices(){
+  const sel = document.getElementById('ttsVoice');
+  if(!sel || !('speechSynthesis' in window)) return;
+  let voices = speechSynthesis.getVoices();
+  if(!voices.length) return;
+  const preferred = voices.filter(v => v.lang.startsWith('ro') || v.lang.startsWith('en'));
+  if(preferred.length) voices = preferred;
+  const saved = localStorage.getItem('bv_voice') || '';
+  sel.innerHTML = voices.map(v => '<option value="'+v.name+'"'+(v.name===saved?' selected':'')+'>'+v.name+' ('+v.lang+')</option>').join('');
+  const sr = localStorage.getItem('bv_rate');
+  if(sr) document.getElementById('ttsRate').value = sr;
+}
+if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = loadTTSVoices; const vt = setInterval(() => { if(speechSynthesis.getVoices().length){ loadTTSVoices(); clearInterval(vt); } }, 300); }
+
+function toggleTTSBar(){
+  const bar = document.getElementById('ttsBar');
+  bar.classList.toggle('open');
+  loadTTSVoices();
+  if(!bar.classList.contains('open')) ttsStop();
+}
+
+let ttsQueueEnd = 0;
+let ttsChunks = [];
+function ttsStop(){
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  ttsPlaying = false; ttsPaused = false; ttsParaIdx = 0; ttsQueueEnd = 0; ttsChunks = [];
+  document.getElementById('ttsPlayBtn').textContent = '▶ Play';
+  document.getElementById('ttsStatus').textContent = 'Oprit';
+  document.querySelectorAll('#rScroll .tts-active').forEach(el => el.classList.remove('tts-active'));
+}
+
+function ttsPlayPause(){
+  if(!('speechSynthesis' in window)){ alert('Browserul nu suportă citire audio.'); return; }
+  if(ttsPlaying && !ttsPaused){
+    speechSynthesis.pause();
+    ttsPaused = true;
+    document.getElementById('ttsPlayBtn').textContent = '▶ Resume';
+    document.getElementById('ttsStatus').textContent = 'Pauză';
+    return;
+  }
+  if(ttsPlaying && ttsPaused){
+    speechSynthesis.resume();
+    ttsPaused = false;
+    document.getElementById('ttsPlayBtn').textContent = '⏸ Pause';
+    document.getElementById('ttsStatus').textContent = 'Citește...';
+    return;
+  }
+  ttsPlaying = true; ttsPaused = false;
+  ttsQueueEnd = ttsParaIdx;
+  document.getElementById('ttsPlayBtn').textContent = '⏸ Pause';
+  fillTTSQueue();
+}
+
+function buildTTSChunks(){
+  ttsChunks = [];
+  const paras = Array.from(document.querySelectorAll('#rScroll p, #rScroll h2, #rScroll h3'));
+  paras.forEach((el, pIdx) => {
+    const sentences = el.textContent.match(/[^.!?]+[.!?]*/g) || [el.textContent];
+    sentences.map(s => s.trim()).filter(Boolean).forEach(text => {
+      ttsChunks.push({ text, el, pIdx, totalP: paras.length });
+    });
+  });
+}
+
+function fillTTSQueue(){
+  if(!ttsPlaying) return;
+  if(!ttsChunks.length) buildTTSChunks();
+  while(ttsQueueEnd < ttsChunks.length && (ttsQueueEnd - ttsParaIdx) < 6){
+    const idx = ttsQueueEnd++;
+    const item = ttsChunks[idx];
+    const utter = new SpeechSynthesisUtterance(item.text);
+    const vName = document.getElementById('ttsVoice').value;
+    const voice = speechSynthesis.getVoices().find(v => v.name === vName);
+    if(voice){ utter.voice = voice; utter.lang = voice.lang; }
+    utter.rate = parseFloat(document.getElementById('ttsRate').value) || 1.0;
+    utter.onstart = () => {
+      ttsParaIdx = idx;
+      document.querySelectorAll('#rScroll .tts-active').forEach(x => x.classList.remove('tts-active'));
+      item.el.classList.add('tts-active');
+      item.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('ttsStatus').textContent = 'Paragraf ' + (item.pIdx + 1) + ' / ' + item.totalP;
+    };
+    utter.onend = () => {
+      if(!ttsPlaying) return;
+      if(idx + 1 >= ttsChunks.length){
+        ttsChunks = [];
+        if(typeof curChapters !== 'undefined' && typeof curCh !== 'undefined' && curCh + 1 < curChapters.length){
+          ttsParaIdx = 0; ttsQueueEnd = 0;
+          goChapter(curCh + 1);
+          setTimeout(fillTTSQueue, 300);
+        } else {
+          ttsStop();
+          document.getElementById('ttsStatus').textContent = 'Finalizat';
+        }
+      } else {
+        fillTTSQueue();
+      }
+    };
+    speechSynthesis.speak(utter);
+  }
+}
+
+function ttsStartAt(target){
+  const bar = document.getElementById('ttsBar');
+  if(!bar || !bar.classList.contains('open')) return;
+  if(window.getSelection().toString().trim().length > 0) return;
+  const paras = Array.from(document.querySelectorAll('#rScroll p, #rScroll h2, #rScroll h3'));
+  const startIdx = paras.indexOf(target);
+  if(startIdx === -1) return;
+  speechSynthesis.cancel();
+  ttsChunks = [];
+  paras.slice(startIdx).forEach((el, i) => {
+    const sentences = el.textContent.match(/[^.!?]+[.!?]*/g) || [el.textContent];
+    sentences.map(s => s.trim()).filter(Boolean).forEach(text => {
+      ttsChunks.push({ text, el, pIdx: startIdx + i, totalP: paras.length });
+    });
+  });
+  setTimeout(() => {
+    ttsPlaying = true;
+    ttsPaused = false;
+    ttsParaIdx = 0;
+    ttsQueueEnd = 0;
+    document.getElementById('ttsPlayBtn').textContent = '⏸ Pause';
+    fillTTSQueue();
+  }, 120);
+}
+
+const origCloseReader = closeReader;
+closeReader = function(){ ttsStop(); origCloseReader(); };
 
 async function loadRecall(){
   recallItems = await (await fetch('/api/recall')).json();
@@ -519,7 +668,7 @@ async function openExternalDoc(extId){
     if(sel) sel.innerHTML = rChapters.map((c,i) => '<option value="'+i+'">'+c.title+'</option>').join('');
     const showExtCh = (idx) => {
       const ch = data.chapters.at(Number(idx)) || data.chapters.at(0);
-      rBody.innerHTML = '<h3>'+ch.title+'</h3>'+ch.paragraphs.map(p => '<p>'+p+'</p>').join('');
+      rBody.innerHTML = '<h3 onclick="ttsStartAt(this)">'+ch.title+'</h3>'+ch.paragraphs.map(p => '<p onclick="ttsStartAt(this)">'+p+'</p>').join('');
       const pt = document.getElementById('rProgText');
       if(pt) pt.textContent = Math.round(((Number(idx)+1)/data.chapters.length)*100) + '%';
     };
