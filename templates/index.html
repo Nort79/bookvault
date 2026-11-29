@@ -16,7 +16,7 @@
   .recall-meta { font-size:0.8rem; color:var(--mut); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; }
   .hl-bar { position:fixed; bottom:52px; left:50%; transform:translateX(-50%); background:#1e293b; color:#fff; padding:0.5rem 0.9rem; border-radius:99px; box-shadow:0 6px 20px rgba(0,0,0,.35); display:none; align-items:center; gap:0.5rem; z-index:120; }
   .hl-bar.open { display:flex; }
-  .hl-list { max-height:180px; overflow-y:auto; display:flex; flex-direction:column; gap:0.5rem; margin-top:0.3rem; }
+  .hl-list { max-height:180px; overflow-y:auto; display:fsaveBlex; flex-direction:column; gap:0.5rem; margin-top:0.3rem; }
   .hl-item { background:var(--bg); border-left:3px solid #f59e0b; padding:0.5rem 0.7rem; border-radius:6px; font-size:0.82rem; }
   :root { --bg:#f1f5f9; --side:#fff; --card:#fff; --txt:#0f172a; --mut:#64748b; --brd:#e2e8f0; --acc:#2563eb; --soft:#eff6ff; }
   [data-theme="dark"] { --bg:#0b1120; --side:#111827; --card:#1e293b; --txt:#f8fafc; --mut:#94a3b8; --brd:#334155; --acc:#3b82f6; --soft:#1e3a8a; }
@@ -319,7 +319,7 @@ function openM(id){
 
 async function saveB(){
   const id=document.getElementById('eId').value, fd=new FormData();
-  ['title','author','genre','status','rating','notes'].forEach(k=>fd.append(k,document.getElementById('e'+k.toUpperCase()+k.slice(1)).value));
+    ['title','author','genre','status','rating','notes'].forEach(k=>{const el=document.getElementById('e'+k.charAt(0).toUpperCase()+k.slice(1));if(el)fd.append(k,el.value);});
   const cf=document.getElementById('eCover').files[0]; if(cf) fd.append('cover',cf);
   await fetch('/api/books/'+id,{method:'POST',body:fd}); document.getElementById('modal').classList.remove('open'); load();
 }
