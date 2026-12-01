@@ -1,57 +1,61 @@
-# ?? BookVault V3 ? Self-Hosted E-Book Library, Reader, TTS & OCR Server
+cd "E:\Ebook-shelf"
 
-**BookVault V3** is a lightweight, fast, self-hosted personal digital library and web reader built with **Python (Flask)** and **SQLite**. Manage thousands of e-books, read across desktop and mobile with reflow & Bionic Reading, listen with neural Text-to-Speech, run offline OCR on scanned PDFs, search full-text across your entire collection, and send books straight to your Kindle.
+@'
+from pathlib import Path
 
----
+readme = (
+    "# \U0001f4da BookVault V3 \u2014 Self-Hosted E-Book Library, Reader, TTS & OCR Server\n\n"
+    "**BookVault V3** is a lightweight, fast, self-hosted personal digital library and web reader built with **Python (Flask)** and **SQLite**. "
+    "Manage thousands of e-books, read across desktop and mobile with reflow & Bionic Reading, listen with neural Text-to-Speech, "
+    "run offline OCR on scanned PDFs, search full-text across your entire collection, and send books straight to your Kindle.\n\n"
+    "![BookVault Screenshot](screenshot.png)\n\n"
+    "---\n\n"
+    "## \u2728 What's New in V3\n\n"
+    "- **\U0001f4da Custom Collections & Reading Statistics:**\n"
+    "  - Create custom shelves in the sidebar with live book counters and multi-shelf assignment.\n"
+    "  - Track daily/weekly reading time, **Reading Streak** (consecutive days), and configurable yearly reading goals.\n"
+    "- **\U0001f516 Multi-Color Highlighter, Bookmarks & Instant Dictionary:**\n"
+    "  - Highlight passages in **Yellow, Green, or Pink** with exportable notes (*Daily Recall*).\n"
+    "  - Save multiple labeled bookmarks per book and jump directly to saved positions.\n"
+    "  - Select any word in the reader for instant **Dictionary definitions** (Free Dictionary / Wikipedia) or **Translation** (MyMemory RO/EN/FR).\n"
+    "- **\u2728 1-Click Auto-Fill Metadata & HD Covers:**\n"
+    "  - Fetch book synopsis, publisher, publication year, series info, and high-resolution covers automatically via **OpenLibrary** & **Google Books API**.\n"
+    "- **\U0001f3a7 Universal Neural TTS (`edge-tts`) & Scanned PDF OCR (`rapidocr`):**\n"
+    "  - Server-side neural voices (`edge-tts`) with paragraph-level pre-fetching for zero-latency playback across Chrome, Firefox, Safari, and mobile (with automatic Web Speech fallback).\n"
+    "  - Asynchronous **OCR for scanned/image-only PDFs** (`rapidocr-onnxruntime`), converting scanned pages into reflowable, searchable, and listenable text.\n"
+    "- **\U0001f50d Instant Full-Text Search (`SQLite FTS5`):**\n"
+    "  - Background indexer with diacritic-insensitive search (`unicode61 remove_diacritics 2`), relevance ranking, highlighted snippets, and 1-click jump to matching chapters.\n"
+    "- **\u2709\ufe0f 1-Click Send to Kindle / Email:**\n"
+    "  - Built-in SMTP configuration (`SSL` / `STARTTLS`) to wirelessly send EPUB/PDF/MOBI/DOCX files directly to your Kindle or e-mail.\n"
+    "- **\U0001f4e6 Full Backup Portability, LAN Access & 1-Click macOS Launcher:**\n"
+    "  - Export and restore your entire database and covers as a single `.zip` archive.\n"
+    "  - Automatic LAN IP detection (`host='0.0.0.0'`, configurable `BOOKVAULT_PORT`, default `5050`) for reading on phones/tablets over Wi-Fi.\n"
+    "  - Includes `Start_BookVault.command` for 1-click setup & launch on macOS and `GHID_UTILIZARE.md`.\n\n"
+    "---\n\n"
+    "## \U0001f680 Quick Start\n\n"
+    "### Windows\n"
+    "1. Install **Python 3.10+**.\n"
+    "2. Install dependencies:\n"
+    "   ```bash\n"
+    "   pip install -r requirements.txt\n"
+    "   ```\n"
+    "3. Run the server (or double-click `Start_BookVault.bat`):\n"
+    "   ```bash\n"
+    "   python app.py\n"
+    "   ```\n"
+    "4. Open `http://127.0.0.1:5050` in your browser (or use `Open_with_BookVault.bat` from Windows Explorer).\n\n"
+    "### macOS (1-Click)\n"
+    "1. Right-click **`Start_BookVault.command`** -> **Open** (on first launch).\n"
+    "2. It automatically creates a `venv`, installs `requirements.txt`, starts BookVault on port `5050` (avoiding macOS AirPlay conflict on port `5000`), and opens your browser.\n\n"
+    "---\n\n"
+    "## \U0001f6e0\ufe0f Tech Stack\n"
+    "- **Backend:** Python 3, Flask, SQLite3 (with FTS5 full-text search)\n"
+    "- **Frontend:** Vanilla HTML5, CSS3, JavaScript (PWA-ready responsive Web Reader)\n"
+    "- **Readers & Parsers:** `ebooklib`, `PyMuPDF` (`fitz`), `python-docx`, `mobi`, `beautifulsoup4`\n"
+    "- **Audio & OCR (Optional):** `edge-tts`, `rapidocr-onnxruntime`\n"
+    "- **E-Reader Sync:** Built-in `/opds` catalog feed (PocketBook / KOReader) + SMTP Send-to-Kindle\n"
+)
 
-## ? What's New in V3
-
-- **?? Custom Collections & Reading Statistics:**
-  - Create custom shelves in the sidebar with live book counters and multi-shelf assignment.
-  - Track daily/weekly reading time, **Reading Streak** (consecutive days), and configurable yearly reading goals.
-- **?? Multi-Color Highlighter, Bookmarks & Instant Dictionary:**
-  - Highlight passages in **Yellow, Green, or Pink** with exportable notes (*Daily Recall*).
-  - Save multiple labeled bookmarks per book and jump directly to saved positions.
-  - Select any word in the reader for instant **Dictionary definitions** (Free Dictionary / Wikipedia) or **Translation** (MyMemory RO/EN/FR).
-- **? 1-Click Auto-Fill Metadata & HD Covers:**
-  - Fetch book synopsis, publisher, publication year, series info, and high-resolution covers automatically via **OpenLibrary** & **Google Books API**.
-- **?? Universal Neural TTS (`edge-tts`) & Scanned PDF OCR (`rapidocr`):**
-  - Server-side neural voices (`edge-tts`) with paragraph-level pre-fetching for zero-latency playback across Chrome, Firefox, Safari, and mobile (with automatic Web Speech fallback).
-  - Asynchronous **OCR for scanned/image-only PDFs** (`rapidocr-onnxruntime`), converting scanned pages into reflowable, searchable, and listenable text.
-- **?? Instant Full-Text Search (`SQLite FTS5`):**
-  - Background indexer with diacritic-insensitive search (`unicode61 remove_diacritics 2`), relevance ranking, highlighted snippets, and 1-click jump to matching chapters.
-- **?? 1-Click Send to Kindle / Email:**
-  - Built-in SMTP configuration (`SSL` / `STARTTLS`) to wirelessly send EPUB/PDF/MOBI/DOCX files directly to your Kindle or e-mail.
-- **?? Full Backup Portability, LAN Access & 1-Click macOS Launcher:**
-  - Export and restore your entire database and covers as a single `.zip` archive.
-  - Automatic LAN IP detection (`host='0.0.0.0'`, configurable `BOOKVAULT_PORT`, default `5050`) for reading on phones/tablets over Wi-Fi.
-  - Includes `Start_BookVault.command` for 1-click setup & launch on macOS and `GHID_UTILIZARE.md`.
-
----
-
-## ?? Quick Start
-
-### Windows
-1. Install **Python 3.10+**.
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Run the server:
-   ```bash
-   python app.py
-   ```
-4. Open `http://127.0.0.1:5050` in your browser (or use `Open_with_BookVault.bat` from Windows Explorer).
-
-### macOS (1-Click)
-1. Right-click **`Start_BookVault.command`** -> **Open** (on first launch).
-2. It automatically creates a `venv`, installs `requirements.txt`, starts BookVault on port `5050` (avoiding macOS AirPlay conflict on port `5000`), and opens your browser.
-
----
-
-## ??? Tech Stack
-- **Backend:** Python 3, Flask, SQLite3 (with FTS5 full-text search)
-- **Frontend:** Vanilla HTML5, CSS3, JavaScript (PWA-ready responsive Web Reader)
-- **Readers & Parsers:** `ebooklib`, `PyMuPDF` (`fitz`), `python-docx`, `mobi`, `beautifulsoup4`
-- **Audio & OCR (Optional):** `edge-tts`, `rapidocr-onnxruntime`
-- **E-Reader Sync:** Built-in `/opds` catalog feed (PocketBook / KOReader) + SMTP Send-to-Kindle
+Path("README.md").write_text(readme, encoding="utf-8")
+print("README.md refacut curat fara caractere corupte!")
+'@ | py -3 -
