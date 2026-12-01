@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#2563eb">
 <link rel="manifest" href="/manifest.json">
-<title>BookVault V2 - Personal Virtual Library</title>
+<title>BookVault V3 - Personal Virtual Library</title>
 <style>
   .recall-box { background:var(--card); border:1px solid var(--brd); border-left:4px solid #f59e0b; border-radius:11px; padding:1rem 1.2rem; margin-bottom:1.3rem; display:none; }
   .recall-box.open { display:block; }
@@ -134,7 +134,7 @@
 <body>
 <div class="side-overlay" id="sideOv" onclick="toggleSide(false)"></div>
 <aside id="sidebar">
-  <div class="logo"><span>BookVault <small style="font-size:0.65rem;color:var(--acc);">V2</small></span><button class="menu-btn" onclick="toggleSide(false)">✕</button></div>
+  <div class="logo"><span>BookVault <small style="font-size:0.65rem;color:var(--acc);">V3</small></span><button class="menu-btn" onclick="toggleSide(false)">✕</button></div>
   <input type="text" id="sideQ" placeholder="Filter genres or authors..." oninput="filterSide()" style="width:100%;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--brd);background:var(--bg);color:var(--txt);font-size:0.83rem;">
   <div class="nav-sec"><h3>Library</h3>
     <div class="nav-item active" onclick="setF('all','',this)"><span>All Books</span><span class="badge" id="cAll">0</span></div>
