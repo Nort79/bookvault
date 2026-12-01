@@ -916,7 +916,7 @@ def api_autofill(bid):
     if not results:
         if net_fail:
             return jsonify({"status": "offline", "error": "Nu există conexiune la internet (sau serviciile nu răspund)."}), 503
-        return jsonify({"status": "not_found", "error": "Nu s-au găsit rezultate pentru această carte."}), 404
+        return jsonify({"status": "not_found", "error": "No results found pentru această carte."}), 404
     merged = {k: next((r[k] for r in results if r.get(k)), "") for k in ("synopsis", "year", "publisher", "series")}
     cover = row["cover"]
     new_cover = False

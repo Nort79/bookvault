@@ -220,20 +220,20 @@
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <h3>⚙️ Settings</h3><button class="btn" onclick="document.getElementById('setModal').classList.remove('open')">✕</button>
     </div>
-    <div><label>🌐 Acces din rețea (telefon / tabletă, același Wi-Fi)</label><div id="netInfo" style="font-size:0.85rem;user-select:all;">…</div></div>
+    <div><label>🌐 Network Access (phone / tablet, same Wi-Fi)</label><div id="netInfo" style="font-size:0.85rem;user-select:all;">…</div></div>
     <div style="border-top:1px solid var(--brd);padding-top:8px;"><label>✉️ Email / Kindle (SMTP)</label></div>
     <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
       <div><label>SMTP host</label><input id="smHost" placeholder="smtp.gmail.com"></div>
       <div><label>Port</label><input id="smPort" placeholder="587"></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <div><label>Utilizator (email expeditor)</label><input id="smUser" autocomplete="off"></div>
-      <div><label>Parolă / parolă de aplicație</label><input id="smPass" type="password" autocomplete="new-password" placeholder="(neschimbată)"></div>
+      <div><label>Username (sender email)</label><input id="smUser" autocomplete="off"></div>
+      <div><label>Password / App Password</label><input id="smPass" type="password" autocomplete="new-password" placeholder="(neschimbată)"></div>
     </div>
-    <div><label>Email Kindle / destinație implicită</label><input id="smKindle" placeholder="nume@kindle.com"></div>
-    <div style="font-size:0.75rem;color:var(--mut);">Adaugă adresa expeditorului în lista „Approved Personal Document E-mail” din contul Amazon.</div>
-    <div><button class="btn btn-p" onclick="saveSmtp()">Salvează SMTP</button> <span id="smMsg" style="font-size:0.8rem;"></span></div>
-    <div style="border-top:1px solid var(--brd);padding-top:8px;"><label>📦 Backup bibliotecă</label>
+    <div><label>Kindle / Default Destination Email</label><input id="smKindle" placeholder="yourname@kindle.com"></div>
+    <div style="font-size:0.75rem;color:var(--mut);">Add the sender address to your Approved Personal Document E-mail List in your Amazon account.</div>
+    <div><button class="btn btn-p" onclick="saveSmtp()">Save SMTP</button> <span id="smMsg" style="font-size:0.8rem;"></span></div>
+    <div style="border-top:1px solid var(--brd);padding-top:8px;"><label>📦 Library Backup</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <a class="btn" href="/api/backup/export" style="text-decoration:none;">📦 Export Backup (.zip)</a>
         <button class="btn" onclick="document.getElementById('impFile').click()">📥 Import Backup</button>
@@ -494,7 +494,7 @@ async function openSettings(){
   document.getElementById('smMsg').textContent=''; document.getElementById('bkMsg').textContent='';
   try{
     const n=await (await fetch('/api/network-info')).json();
-    document.getElementById('netInfo').innerHTML='PC: '+esc(n.local_url)+'<br>Telefon/tabletă: <b>'+esc(n.lan_url)+'</b>';
+    document.getElementById('netInfo').innerHTML='PC: '+esc(n.local_url)+'<br>Phone / tablet: <b>'+esc(n.lan_url)+'</b>';
     const s=await (await fetch('/api/settings/smtp')).json();
     smHost.value=s.smtp_host||''; smPort.value=s.smtp_port||''; smUser.value=s.smtp_user||''; smKindle.value=s.kindle_email||'';
     smPass.value=''; smPass.placeholder=s.has_pass?'(salvată — lasă gol pentru a o păstra)':'';
@@ -522,7 +522,7 @@ async function importBackup(inp){
 
 async function autoFill(){
   const id=document.getElementById('eId').value, btn=document.getElementById('afBtn'), msg=document.getElementById('afMsg');
-  btn.disabled=true; btn.textContent='⏳ Se caută...'; msg.style.color=''; msg.textContent='';
+  btn.disabled=true; btn.textContent='⏳ Searching...'; msg.style.color=''; msg.textContent='';
   try{
     const r=await fetch('/api/books/'+id+'/autofill',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({title:document.getElementById('eTitle').value,author:document.getElementById('eAuthor').value})});
