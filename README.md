@@ -1,50 +1,57 @@
-﻿# 📚 BookVault V2 — Personal Virtual eBook Library, Web Reader, Daily Recall & OPDS Server
+# ?? BookVault V3 ? Self-Hosted E-Book Library, Reader, TTS & OCR Server
 
-**BookVault** is a clean, self-hosted personal eBook manager, touch-friendly **Progressive Web App (PWA)** reader, **Readwise-style highlight manager**, and **OPDS server** built with **Python (Flask)** and **SQLite**. Drop your `.pdf`, `.epub`, `.mobi`, and `.docx` files into the web interface, and BookVault automatically extracts metadata, generates covers, deduplicates multiple formats of the same title, syncs your reading progress, and surfaces your saved quotes daily across laptop, phone, tablet, and **PocketBook E-Ink**.
+**BookVault V3** is a lightweight, fast, self-hosted personal digital library and web reader built with **Python (Flask)** and **SQLite**. Manage thousands of e-books, read across desktop and mobile with reflow & Bionic Reading, listen with neural Text-to-Speech, run offline OCR on scanned PDFs, search full-text across your entire collection, and send books straight to your Kindle.
 
-![BookVault Preview](screenshot.png)
+---
 
-## ✨ Features
+## ? What's New in V3
 
-- **Multi-Format Library & Web Reader:** Native support for **EPUB, PDF, MOBI, DOCX, TXT, and MD** files with built-in browser reading (Light, Sepia, Dark themes, Bionic Reading mode, adjustable font size & line spacing).
-- **Windows "Open With" Universal Reader (`Open_with_BookVault.bat`):** Open any external document directly from Windows Explorer into the Web Reader in temporary mode without cluttering your main library database.
-- **Clean Print & PDF Export:** Built-in `🖨️ Print` mode (`@media print`) that strips away UI controls to print or export clean, book-formatted pages.
-- **Smart Author & Genre Separation:** Automatic folder scanning that distinguishes author directories from literary genres, extracts embedded covers, and prevents duplicate entries.
-- **Daily Recall & Highlights:** Save favorite quotes and reading notes while reading, review them via Daily Recall, and copy formatted Markdown snippets with one click.
-- **OPDS Catalog Server (`/opds`):** Wirelessly browse and download books directly onto E-Ink readers like PocketBook or KOReader over your local network.
-- **Self-Hosted & Lightweight:** Built with Python 3, Flask, SQLite, and Vanilla HTML/CSS/JS — zero cloud dependencies, 100% local privacy.
+- **?? Custom Collections & Reading Statistics:**
+  - Create custom shelves in the sidebar with live book counters and multi-shelf assignment.
+  - Track daily/weekly reading time, **Reading Streak** (consecutive days), and configurable yearly reading goals.
+- **?? Multi-Color Highlighter, Bookmarks & Instant Dictionary:**
+  - Highlight passages in **Yellow, Green, or Pink** with exportable notes (*Daily Recall*).
+  - Save multiple labeled bookmarks per book and jump directly to saved positions.
+  - Select any word in the reader for instant **Dictionary definitions** (Free Dictionary / Wikipedia) or **Translation** (MyMemory RO/EN/FR).
+- **? 1-Click Auto-Fill Metadata & HD Covers:**
+  - Fetch book synopsis, publisher, publication year, series info, and high-resolution covers automatically via **OpenLibrary** & **Google Books API**.
+- **?? Universal Neural TTS (`edge-tts`) & Scanned PDF OCR (`rapidocr`):**
+  - Server-side neural voices (`edge-tts`) with paragraph-level pre-fetching for zero-latency playback across Chrome, Firefox, Safari, and mobile (with automatic Web Speech fallback).
+  - Asynchronous **OCR for scanned/image-only PDFs** (`rapidocr-onnxruntime`), converting scanned pages into reflowable, searchable, and listenable text.
+- **?? Instant Full-Text Search (`SQLite FTS5`):**
+  - Background indexer with diacritic-insensitive search (`unicode61 remove_diacritics 2`), relevance ranking, highlighted snippets, and 1-click jump to matching chapters.
+- **?? 1-Click Send to Kindle / Email:**
+  - Built-in SMTP configuration (`SSL` / `STARTTLS`) to wirelessly send EPUB/PDF/MOBI/DOCX files directly to your Kindle or e-mail.
+- **?? Full Backup Portability, LAN Access & 1-Click macOS Launcher:**
+  - Export and restore your entire database and covers as a single `.zip` archive.
+  - Automatic LAN IP detection (`host='0.0.0.0'`, configurable `BOOKVAULT_PORT`, default `5050`) for reading on phones/tablets over Wi-Fi.
+  - Includes `Start_BookVault.command` for 1-click setup & launch on macOS and `GHID_UTILIZARE.md`.
 
-## 🚀 Quick Start
+---
 
-### 1. Clone the repository
-```bash
-git clone https://github.com
-cd bookvault
-```
+## ?? Quick Start
 
-### 2. Install dependencies
-```bash
-pip install -r requirements.txt
-```
+### Windows
+1. Install **Python 3.10+**.
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Run the server:
+   ```bash
+   python app.py
+   ```
+4. Open `http://127.0.0.1:5050` in your browser (or use `Open_with_BookVault.bat` from Windows Explorer).
 
-### 3. Run the application
-```bash
-python app.py
-```
+### macOS (1-Click)
+1. Right-click **`Start_BookVault.command`** -> **Open** (on first launch).
+2. It automatically creates a `venv`, installs `requirements.txt`, starts BookVault on port `5050` (avoiding macOS AirPlay conflict on port `5000`), and opens your browser.
 
-The terminal displays your local network URLs:
-- **Laptop:** `http://127.0.0.1:5000`
-- **Phone / Tablet (Wi-Fi):** `http://<YOUR-LOCAL-IP>:5000`
-- **PocketBook E-Ink (OPDS):** `http://<YOUR-LOCAL-IP>:5000/opds`
+---
 
-> **Tip:** You can also place existing eBooks directly inside the `books/` folder (organized in subfolders by genre) before starting the app, and BookVault will index them automatically.
-
-## 🛠️ Tech Stack
-
-- **Backend:** Python 3, Flask, SQLite, Atom/OPDS XML Generator
-- **Document Parsing:** PyMuPDF (`fitz`), `ebooklib`, `mobi`, `python-docx`, `Pillow`
-- **Frontend:** Vanilla HTML5, CSS3 (Responsive Grid & Reader Themes), JavaScript (PWA)
-
-## 📄 License
-
-This project is open-source and available under the [MIT License](LICENSE).
+## ??? Tech Stack
+- **Backend:** Python 3, Flask, SQLite3 (with FTS5 full-text search)
+- **Frontend:** Vanilla HTML5, CSS3, JavaScript (PWA-ready responsive Web Reader)
+- **Readers & Parsers:** `ebooklib`, `PyMuPDF` (`fitz`), `python-docx`, `mobi`, `beautifulsoup4`
+- **Audio & OCR (Optional):** `edge-tts`, `rapidocr-onnxruntime`
+- **E-Reader Sync:** Built-in `/opds` catalog feed (PocketBook / KOReader) + SMTP Send-to-Kindle

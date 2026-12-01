@@ -4,3 +4,5 @@ ebooklib
 mobi
 python-docx
 pillow
+edge-tts
+rapidocr-onnxruntime

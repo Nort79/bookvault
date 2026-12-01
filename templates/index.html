@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -110,6 +110,18 @@
 .tts-bar.open{display:flex}
 .tts-active{background:rgba(250,204,21,.28);border-radius:6px;padding:4px 8px;transition:background .2s}
 
+.hl-dot{width:18px;height:18px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.hl-dot.sel{border-color:#fff}
+.hl-dot[data-c=yellow]{background:#facc15}.hl-dot[data-c=green]{background:#4ade80}.hl-dot[data-c=pink]{background:#f472b6}
+.hl-item[data-c=green]{border-left-color:#4ade80}.hl-item[data-c=pink]{border-left-color:#f472b6}
+.bm-panel{position:fixed;top:56px;right:12px;width:300px;max-width:92vw;max-height:60vh;overflow-y:auto;background:var(--card);color:var(--txt);border:1px solid var(--brd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3);padding:.7rem;display:none;z-index:130;font-size:.85rem}
+.bm-panel.open{display:block}
+.bm-item{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:.35rem .2rem;border-bottom:1px solid var(--brd)}
+.bm-item span{cursor:pointer;flex:1}
+.dict-pop{position:fixed;z-index:140;background:#1e293b;color:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);padding:.5rem .7rem;max-width:320px;font-size:.82rem;display:none;font-family:system-ui,sans-serif;line-height:1.4}
+.dict-pop.open{display:block}
+.dict-pop button,.dict-pop select{background:#334155;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:.78rem;cursor:pointer;margin-right:4px}
+.dict-res{margin-top:.4rem;max-height:200px;overflow-y:auto}
 @media print {
   body * { visibility: hidden; }
   #reader, #reader * { visibility: visible; }
@@ -130,6 +142,7 @@
     <div class="nav-item" onclick="setF('status','Finished',this)"><span>Finished</span><span class="badge" id="cFin">0</span></div>
     <div class="nav-item" onclick="setF('status','Unread',this)"><span>To Read</span><span class="badge" id="cUnr">0</span></div>
   </div>
+  <div class="nav-sec"><h3 style="display:flex;justify-content:space-between;align-items:center;">Collections <button class="badge" style="border:none;cursor:pointer;" onclick="createCollection()" title="New collection">+</button></h3><div id="colNav"></div></div>
   <div class="nav-sec"><h3>Formats</h3><div id="fNav"></div></div>
   <div class="nav-sec"><h3>Genres</h3><div id="gNav"></div></div>
   <div class="nav-sec"><h3>Authors</h3><div id="aNav"></div></div>
@@ -142,7 +155,9 @@
     <div class="h-actions">
       <button class="btn btn-p" onclick="document.getElementById('dz').classList.toggle('open')">+ <span class="btn-lbl">Upload</span></button>
       <button class="btn" onclick="document.getElementById('recallBox').classList.toggle('open')" title="Toggle Daily Recall">✨</button>
+      <button class="btn" onclick="openFts()" title="Căutare în textul tuturor cărților">🔍 <span class="btn-lbl">Full-Text Search</span></button>
       <button class="btn" onclick="runDeduplicate()" title="Curata dublurile">🧹 <span class="btn-lbl">Clean</span></button>
+      <button class="btn" onclick="openSettings()" title="Setări: Email/Kindle, Backup, Rețea">⚙️ <span class="btn-lbl">Settings</span></button>
       <button class="btn" id="tBtn" onclick="toggleTheme()">Dark</button>
     </div>
   </header>
@@ -167,6 +182,13 @@
       <div class="recall-meta"><span id="recallBook"></span><span id="recallNote"></span></div>
     </div>
 
+    <div class="stats" id="readStats">
+      <div class="scard"><div class="num" id="rsToday">0m</div><div class="lbl">Read today</div></div>
+      <div class="scard"><div class="num" id="rsWeek">0m</div><div class="lbl">This week</div></div>
+      <div class="scard"><div class="num" id="rsStreak">🔥 0</div><div class="lbl">Day streak</div></div>
+      <div class="scard" style="grid-column:span 2;"><div class="num" id="rsGoal">0 / 24</div><div class="lbl">Yearly goal <button class="badge" style="border:none;cursor:pointer;" onclick="setGoal()">edit</button></div><div style="height:5px;background:var(--bg);border-radius:9px;margin-top:5px;"><div id="rsGoalBar" style="height:100%;width:0;background:#10b981;border-radius:9px;"></div></div></div>
+    </div>
+
     <div class="stats">
       <div class="scard"><div class="num" id="sB">0</div><div class="lbl">Unique Titles</div></div>
       <div class="scard"><div class="num" id="sA">0</div><div class="lbl">Authors</div></div>
@@ -176,6 +198,48 @@
 
     <div class="grid" id="grid"></div>
     <div style="text-align:center;margin:1.5rem 0;"><button class="btn btn-p" id="moreBtn" style="display:none;" onclick="showMore()">Load More Books</button></div>
+  </div>
+</div>
+
+<div class="mb" id="ftsModal" onclick="if(event.target===this)closeFts()">
+  <div class="modal" style="max-width:720px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3>🔍 Full-Text Search</h3><button class="btn" onclick="closeFts()">✕</button>
+    </div>
+    <div id="ftsIdx" style="font-size:0.8rem;color:var(--mut);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;"><span id="ftsStatus">…</span><button class="btn" id="ftsIdxBtn" style="padding:2px 8px;font-size:0.75rem;" onclick="startFtsIndex()">Indexează</button></div>
+      <div style="height:5px;background:var(--bg);border-radius:9px;margin-top:5px;"><div id="ftsBar" style="height:100%;width:0;background:#10b981;border-radius:9px;transition:width .3s;"></div></div>
+    </div>
+    <input type="text" id="ftsQ" placeholder="Caută cuvânt, citat sau personaj în toate cărțile…" oninput="ftsDebounce()" style="width:100%;">
+    <div id="ftsRes" style="display:flex;flex-direction:column;gap:.5rem;"></div>
+  </div>
+</div>
+
+<div class="mb" id="setModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3>⚙️ Settings</h3><button class="btn" onclick="document.getElementById('setModal').classList.remove('open')">✕</button>
+    </div>
+    <div><label>🌐 Acces din rețea (telefon / tabletă, același Wi-Fi)</label><div id="netInfo" style="font-size:0.85rem;user-select:all;">…</div></div>
+    <div style="border-top:1px solid var(--brd);padding-top:8px;"><label>✉️ Email / Kindle (SMTP)</label></div>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+      <div><label>SMTP host</label><input id="smHost" placeholder="smtp.gmail.com"></div>
+      <div><label>Port</label><input id="smPort" placeholder="587"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div><label>Utilizator (email expeditor)</label><input id="smUser" autocomplete="off"></div>
+      <div><label>Parolă / parolă de aplicație</label><input id="smPass" type="password" autocomplete="new-password" placeholder="(neschimbată)"></div>
+    </div>
+    <div><label>Email Kindle / destinație implicită</label><input id="smKindle" placeholder="nume@kindle.com"></div>
+    <div style="font-size:0.75rem;color:var(--mut);">Adaugă adresa expeditorului în lista „Approved Personal Document E-mail” din contul Amazon.</div>
+    <div><button class="btn btn-p" onclick="saveSmtp()">Salvează SMTP</button> <span id="smMsg" style="font-size:0.8rem;"></span></div>
+    <div style="border-top:1px solid var(--brd);padding-top:8px;"><label>📦 Backup bibliotecă</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn" href="/api/backup/export" style="text-decoration:none;">📦 Export Backup (.zip)</a>
+        <button class="btn" onclick="document.getElementById('impFile').click()">📥 Import Backup</button>
+        <input type="file" id="impFile" accept=".zip" style="display:none;" onchange="importBackup(this)">
+      </div><div id="bkMsg" style="font-size:0.8rem;margin-top:4px;"></div>
+    </div>
   </div>
 </div>
 
@@ -193,6 +257,20 @@
       <div><label>Status</label><select id="eStatus"><option>Unread</option><option>Reading</option><option>Finished</option></select></div>
       <div><label>Rating</label><select id="eRating"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
     </div>
+    <div><label>Collections</label><div id="eCols" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:0.85rem;"></div></div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <img id="eCoverPrev" alt="" style="width:60px;height:90px;object-fit:cover;border-radius:4px;display:none;">
+      <div style="flex:1;"><button type="button" class="btn" id="afBtn" onclick="autoFill()">✨ Auto-Fill Metadata</button>
+      <div id="afMsg" style="font-size:0.8rem;margin-top:4px;"></div>
+      <button type="button" class="btn" id="mailBtn" style="margin-top:4px;" onclick="sendMail()">✉️ Send to Kindle</button>
+      <div id="mailMsg" style="font-size:0.8rem;margin-top:4px;"></div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+      <div><label>Publisher</label><input id="ePublisher"></div>
+      <div><label>Year</label><input id="ePublished_year"></div>
+      <div><label>Series</label><input id="eSeries"></div>
+    </div>
+    <div><label>Synopsis</label><textarea id="eSynopsis" rows="4"></textarea></div>
     <div><label>Custom Cover</label><input type="file" id="eCover" accept=".jpg,.jpeg,.png,.webp"></div>
     <div><label>Notes & Quotes</label><textarea id="eNotes" rows="3"></textarea></div>
         <div>
@@ -225,15 +303,17 @@
       <button class="r-btn" onclick="setRTheme('sepia')">📜 Sepia</button>
       <button class="r-btn" onclick="setRTheme('night')">🌙 Dark</button>
       <button class="r-btn" onclick="printDoc()" title="Print / Save as PDF">🖨️ Print</button>
+      <button class="r-btn" id="ocrBtn" style="display:none" onclick="startOCR()" title="Extrage text din PDF scanat">🔍 OCR Text</button>
       <button class="r-btn" id="ttsToggleBtn" onclick="toggleTTSBar()">🎧 Listen</button>
+      <button class="r-btn" id="bmBtn" onclick="toggleBmPanel()" title="Bookmarks">🔖 Bookmarks</button>
 
     </div>
   </div>
     <div class="tts-bar" id="ttsBar">
       <button class="r-btn" id="ttsPlayBtn" onclick="ttsPlayPause()">▶ Play</button>
       <button class="r-btn" onclick="ttsStop()">⏹ Stop</button>
-      <select id="ttsVoice" class="r-btn" style="max-width:220px;" onchange="localStorage.setItem('bv_voice', this.value)"></select>
-      <select id="ttsRate" class="r-btn" onchange="localStorage.setItem('bv_rate', this.value)">
+      <select id="ttsVoice" class="r-btn" style="max-width:220px;" onchange="localStorage.setItem('bv_voice', this.value); if(ttsPlaying) ttsRestartHere()"></select>
+      <select id="ttsRate" class="r-btn" onchange="localStorage.setItem('bv_rate', this.value); srvAudio.playbackRate = parseFloat(this.value) || 1">
         <option value="0.85">0.85x</option>
         <option value="1" selected>1.0x</option>
         <option value="1.15">1.15x</option>
@@ -247,8 +327,20 @@
     <div class="r-content" id="rContent"></div>
                 <div class="hl-bar" id="hlBar">
     <span style="font-size:0.8rem;">✨ Text selected</span>
+    <button class="hl-dot sel" data-c="yellow" onclick="setHlColor('yellow')" title="Yellow"></button>
+    <button class="hl-dot" data-c="green" onclick="setHlColor('green')" title="Green"></button>
+    <button class="hl-dot" data-c="pink" onclick="setHlColor('pink')" title="Pink"></button>
     <button class="btn btn-p" style="padding:0.3rem 0.75rem;border-radius:99px;font-size:0.78rem;" onclick="saveSelectionHighlight()">Save Quote</button>
       </div>
+<div class="bm-panel" id="bmPanel">
+  <div style="display:flex;gap:6px;margin-bottom:.5rem;"><input id="bmLabel" placeholder="Label (optional)" style="flex:1;padding:.3rem;border-radius:6px;border:1px solid var(--brd);background:var(--bg);color:var(--txt);"><button class="btn btn-p" style="padding:.3rem .6rem;" onclick="addBookmark()">+ Add</button></div>
+  <div id="bmList"></div>
+</div>
+<div class="dict-pop" id="dictPop">
+  <button onclick="dictLookup('define')">📖 Define</button><button onclick="dictLookup('translate')">🌐 Translate</button>
+  <select id="dictLang" onchange="localStorage.setItem('bv_dlang',this.value)"><option value="ro">RO</option><option value="en">EN</option><option value="fr">FR</option></select>
+  <div class="dict-res" id="dictRes"></div>
+</div>
 <div class="r-bottom" id="rBottom">
     <button class="r-btn" id="prevChBtn" onclick="goChapter(curCh - 1)">◀ Prev</button>
     <span id="rProgLabel">0%</span>
@@ -263,7 +355,44 @@ function toggleSide(open){
   document.getElementById('sideOv').classList.toggle('open', open);
 }
 
-async function load(){ books=await(await fetch('/api/books')).json(); stats(); render(); }
+let collections=[];
+async function load(){ books=await(await fetch('/api/books')).json(); collections=await(await fetch('/api/collections')).json(); stats(); renderCollections(); render(); loadReadStats(); }
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function renderCollections(){
+  document.getElementById('colNav').innerHTML = collections.map(function(c){
+    return '<div class="nav-item" onclick="setF(\'collection\',' + c.id + ',this)"><span>' + esc(c.icon) + ' ' + esc(c.name) + '</span><span><span class="badge">' + c.count + '</span> <span class="badge" style="cursor:pointer;" title="Delete collection" onclick="event.stopPropagation();deleteCollection(' + c.id + ')">✕</span></span></div>';
+  }).join('') || '<div style="font-size:0.78rem;color:var(--mut);padding:0 0.7rem;">No collections yet</div>';
+}
+async function createCollection(){
+  const name = prompt('New collection name:'); if(!name || !name.trim()) return;
+  const r = await fetch('/api/collections', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name.trim()})});
+  if(!r.ok){ alert((await r.json()).error || 'Error'); return; }
+  load();
+}
+async function deleteCollection(id){
+  if(!confirm('Delete this collection? (books are not deleted)')) return;
+  await fetch('/api/collections/' + id, {method:'DELETE'});
+  if(filt.t==='collection' && filt.v===id){ filt={t:'all',v:''}; }
+  load();
+}
+function fmtDur(s){ const m=Math.round(s/60); return m>=60 ? Math.floor(m/60)+'h '+(m%60)+'m' : m+'m'; }
+async function loadReadStats(){
+  try{
+    const s = await (await fetch('/api/stats')).json();
+    document.getElementById('rsToday').textContent = fmtDur(s.today_seconds);
+    document.getElementById('rsWeek').textContent = fmtDur(s.week_seconds);
+    document.getElementById('rsStreak').textContent = '🔥 ' + s.streak;
+    document.getElementById('rsGoal').textContent = s.finished_this_year + ' / ' + s.yearly_goal;
+    document.getElementById('rsGoalBar').style.width = Math.min(100, s.finished_this_year / s.yearly_goal * 100) + '%';
+    window._goal = s.yearly_goal;
+  }catch(e){}
+}
+async function setGoal(){
+  const v = prompt('Books to finish this year:', window._goal || 24); if(!v) return;
+  await fetch('/api/stats', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({yearly_goal:Number(v)})});
+  loadReadStats();
+}
 
 function makeNav(obj, type, elId){
   document.getElementById(elId).innerHTML = Object.entries(obj).sort().map(function(pair){
@@ -299,6 +428,7 @@ function render(){
     if(filt.t==='status') return b.status===filt.v;
     if(filt.t==='genre') return b.genre===filt.v;
     if(filt.t==='author') return b.author===filt.v;
+    if(filt.t==='collection') return (b.collections||[]).includes(filt.v);
     if(filt.t==='format') return b.formats.some(x=>x.ext===filt.v);
     return true;
   });
@@ -341,14 +471,83 @@ function openM(id){
   document.getElementById('eAuthor').value=b.author; document.getElementById('eGenre').value=b.genre;
   document.getElementById('eStatus').value=b.status; document.getElementById('eRating').value=b.rating;
   document.getElementById('eNotes').value=b.notes||''; document.getElementById('eCover').value='';
+  document.getElementById('eSynopsis').value=b.synopsis||''; document.getElementById('ePublisher').value=b.publisher||'';
+  document.getElementById('ePublished_year').value=b.published_year||''; document.getElementById('eSeries').value=b.series||'';
+  document.getElementById('afMsg').textContent=''; document.getElementById('eCoverPrev').style.display='none';
+  document.getElementById('eCols').innerHTML = collections.length ? collections.map(c => '<label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:400;"><input type="checkbox" style="width:auto;" class="eColCb" value="' + c.id + '"' + ((b.collections||[]).includes(c.id) ? ' checked' : '') + '> ' + esc(c.icon) + ' ' + esc(c.name) + '</label>').join('') : '<small style="color:var(--mut);">Create a collection from the sidebar (+).</small>';
   document.getElementById('modal').classList.add('open');
+}
+
+async function sendMail(){
+  const id=document.getElementById('eId').value, btn=document.getElementById('mailBtn'), msg=document.getElementById('mailMsg');
+  btn.disabled=true; btn.textContent='⏳ Se trimite...'; msg.style.color=''; msg.textContent='';
+  try{
+    const r=await fetch('/api/books/'+id+'/send-email',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const d=await r.json();
+    msg.style.color=r.ok?'#059669':'#dc2626';
+    msg.textContent=r.ok?('Trimis ('+d.format+') către '+d.sent_to):(d.error||'Eroare la trimitere.');
+  }catch(e){msg.style.color='#dc2626';msg.textContent='Nu s-a putut contacta serverul.';}
+  finally{btn.disabled=false;btn.textContent='✉️ Send to Kindle';}
+}
+async function openSettings(){
+  document.getElementById('setModal').classList.add('open');
+  document.getElementById('smMsg').textContent=''; document.getElementById('bkMsg').textContent='';
+  try{
+    const n=await (await fetch('/api/network-info')).json();
+    document.getElementById('netInfo').innerHTML='PC: '+esc(n.local_url)+'<br>Telefon/tabletă: <b>'+esc(n.lan_url)+'</b>';
+    const s=await (await fetch('/api/settings/smtp')).json();
+    smHost.value=s.smtp_host||''; smPort.value=s.smtp_port||''; smUser.value=s.smtp_user||''; smKindle.value=s.kindle_email||'';
+    smPass.value=''; smPass.placeholder=s.has_pass?'(salvată — lasă gol pentru a o păstra)':'';
+  }catch(e){}
+}
+async function saveSmtp(){
+  const m=document.getElementById('smMsg');
+  const r=await fetch('/api/settings/smtp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    smtp_host:smHost.value,smtp_port:smPort.value,smtp_user:smUser.value,smtp_pass:smPass.value,kindle_email:smKindle.value})});
+  const d=await r.json(); m.style.color=r.ok?'#059669':'#dc2626'; m.textContent=r.ok?'Salvat.':(d.error||'Eroare.');
+  if(r.ok) openSettings();
+}
+async function importBackup(inp){
+  const f=inp.files[0]; if(!f) return; const m=document.getElementById('bkMsg');
+  if(!confirm('Restaurezi biblioteca din "'+f.name+'"? Baza actuală este salvată automat ca library.db.bak_*.')){inp.value='';return;}
+  const fd=new FormData(); fd.append('file',f);
+  try{
+    const r=await fetch('/api/backup/import',{method:'POST',body:fd}); const d=await r.json();
+    m.style.color=r.ok?'#059669':'#dc2626';
+    m.textContent=r.ok?('Restaurat. Coperți: '+d.covers_restored+(d.safety_backup?' · backup vechi: '+d.safety_backup:'')):(d.error||'Eroare la import.');
+    if(r.ok) load();
+  }catch(e){m.style.color='#dc2626';m.textContent='Nu s-a putut contacta serverul.';}
+  inp.value='';
+}
+
+async function autoFill(){
+  const id=document.getElementById('eId').value, btn=document.getElementById('afBtn'), msg=document.getElementById('afMsg');
+  btn.disabled=true; btn.textContent='⏳ Se caută...'; msg.style.color=''; msg.textContent='';
+  try{
+    const r=await fetch('/api/books/'+id+'/autofill',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({title:document.getElementById('eTitle').value,author:document.getElementById('eAuthor').value})});
+    const d=await r.json();
+    if(!r.ok){msg.style.color='#dc2626';msg.textContent=d.error||'Eroare la Auto-Fill.';return;}
+    document.getElementById('eSynopsis').value=d.synopsis||''; document.getElementById('ePublisher').value=d.publisher||'';
+    document.getElementById('ePublished_year').value=d.published_year||''; document.getElementById('eSeries').value=d.series||'';
+    if(d.cover_updated){const p=document.getElementById('eCoverPrev');p.src='/'+d.cover+'?t='+Date.now();p.style.display='block';}
+    msg.style.color='#059669'; msg.textContent='Metadate completate'+(d.cover_updated?' + copertă HD.':' (fără copertă HD nouă).');
+    load();
+  }catch(e){msg.style.color='#dc2626';msg.textContent='Nu s-a putut contacta serverul / nu există internet.';}
+  finally{btn.disabled=false;btn.textContent='✨ Auto-Fill Metadata';}
 }
 
 async function saveB(){
   const id=document.getElementById('eId').value, fd=new FormData();
-    ['title','author','genre','status','rating','notes'].forEach(k=>{const el=document.getElementById('e'+k.charAt(0).toUpperCase()+k.slice(1));if(el)fd.append(k,el.value);});
+    ['title','author','genre','status','rating','notes','synopsis','publisher','published_year','series'].forEach(k=>{const el=document.getElementById('e'+k.charAt(0).toUpperCase()+k.slice(1));if(el)fd.append(k,el.value);});
   const cf=document.getElementById('eCover').files[0]; if(cf) fd.append('cover',cf);
-  await fetch('/api/books/'+id,{method:'POST',body:fd}); document.getElementById('modal').classList.remove('open'); load();
+  await fetch('/api/books/'+id,{method:'POST',body:fd});
+  const cur=(books.find(x=>x.id===Number(id))||{}).collections||[];
+  for(const cb of document.querySelectorAll('.eColCb')){
+    const cid=Number(cb.value), had=cur.includes(cid);
+    if(cb.checked!==had) await fetch('/api/collections/'+cid+'/books/'+id,{method:cb.checked?'POST':'DELETE'});
+  }
+  document.getElementById('modal').classList.remove('open'); load();
 }
 
 async function delB(){
@@ -394,7 +593,42 @@ function toBionicText(text){
   return esc.split(/(\s+)/).map(tok => { if(!tok.trim()) return tok; const m = Math.ceil(tok.length * 0.45); return '<b class="bio">' + tok.slice(0, m) + '</b>' + tok.slice(m); }).join('');
 }
 
+let ftsTimer = null, ftsPoll = null, ftsJump = null;
+function openFts(){ document.getElementById('ftsModal').classList.add('open'); document.getElementById('ftsQ').focus(); ftsRefresh(); }
+function closeFts(){ document.getElementById('ftsModal').classList.remove('open'); clearInterval(ftsPoll); ftsPoll = null; }
+async function ftsRefresh(){
+  const s = await (await fetch('/api/fts/status')).json();
+  const running = s.state === 'running', st = document.getElementById('ftsStatus'), btn = document.getElementById('ftsIdxBtn');
+  const pct = running ? (s.total ? Math.round(s.done / s.total * 100) : 0) : (s.books_total ? Math.round(s.books_indexed / s.books_total * 100) : 100);
+  document.getElementById('ftsBar').style.width = pct + '%';
+  st.textContent = running ? 'Indexare: ' + s.done + '/' + s.total + (s.current ? ' — ' + s.current : '') : s.books_indexed + '/' + s.books_total + ' cărți indexate' + (s.errors ? ' (' + s.errors + ' erori)' : '');
+  btn.style.display = running || !s.pending ? 'none' : ''; btn.textContent = 'Indexează ' + s.pending + ' cărți';
+  if(running && !ftsPoll) ftsPoll = setInterval(ftsRefresh, 1000);
+  if(!running && ftsPoll){ clearInterval(ftsPoll); ftsPoll = null; ftsSearch(); }
+}
+async function startFtsIndex(){ await fetch('/api/fts/index', {method:'POST'}); ftsRefresh(); }
+function ftsDebounce(){ clearTimeout(ftsTimer); ftsTimer = setTimeout(ftsSearch, 250); }
+async function ftsSearch(){
+  const q = document.getElementById('ftsQ').value.trim(), box = document.getElementById('ftsRes');
+  if(!q){ box.innerHTML = ''; return; }
+  const r = await (await fetch('/api/fts/search?q=' + encodeURIComponent(q))).json();
+  if(!Array.isArray(r)){ box.innerHTML = '<small>Interogare invalidă.</small>'; return; }
+  if(!r.length){ box.innerHTML = '<small style="color:var(--mut)">Niciun rezultat.</small>'; return; }
+  const groups = new Map(); r.forEach(x => { if(!groups.has(x.book_id)) groups.set(x.book_id, []); groups.get(x.book_id).push(x); });
+  box.innerHTML = [...groups.values()].map(g => '<div style="border:1px solid var(--brd);border-radius:8px;padding:.5rem .7rem;"><b>' + esc(g[0].title) + '</b> <small style="color:var(--mut)">— ' + esc(g[0].author) + '</small>' +
+    g.map(x => '<div style="cursor:pointer;margin-top:.4rem;font-size:.85rem;" onclick="ftsOpen(' + x.book_id + ',' + x.chapter_index + ')"><small style="color:var(--acc)">' + esc(x.chapter_title) + '</small><br>' +
+      esc(x.snippet).replace(/\x02/g, '<mark>').replace(/\x03/g, '</mark>') + '</div>').join('') + '</div>').join('');
+}
+function ftsOpen(bid, ch){ ftsJump = {ch: ch, term: document.getElementById('ftsQ').value.trim()}; closeFts(); openReader(bid); }
+function ftsNorm(s){ return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function ftsScrollToTerm(term){
+  const t = ftsNorm(term.split(/\s+/).pop() || ''); if(!t) return;
+  const p = [...document.querySelectorAll('#rContent p')].find(e => ftsNorm(e.textContent).includes(t));
+  if(p) setTimeout(() => { p.scrollIntoView({block: 'center'}); p.style.background = 'rgba(250,204,21,.35)'; }, 80);
+}
+
 async function openReader(id){
+  const jump = ftsJump; ftsJump = null;
   curBookId = id; document.getElementById('reader').classList.add('open');
   document.getElementById('rTitle').textContent = 'Opening book...';
   document.getElementById('rContent').innerHTML = '<p style="text-align:center;margin-top:3rem;">Extracting text...</p>';
@@ -407,9 +641,11 @@ async function openReader(id){
     document.getElementById('rBottom').style.display = 'none';
     document.getElementById('rScroll').style.padding = '0'; document.getElementById('rScroll').style.maxWidth = '100%'; document.getElementById('rScroll').style.height = '100%';
     document.getElementById('rContent').innerHTML = '<iframe class="r-pdf" style="height:82vh;" src="' + data.url + '"></iframe>';
+    showOCRBtn(!!data.scanned);
     if((data.progress || 0) === 0) queueSaveProgress(10, 'pdf');
     return;
   }
+  showOCRBtn(false);
   document.getElementById('rTextOnlyBtns').style.display = 'flex';
   document.getElementById('rTextControls').style.display = 'flex';
   document.getElementById('rTextOnlyBtns').style.display = 'flex';
@@ -420,7 +656,9 @@ async function openReader(id){
   document.getElementById('rChSelect').innerHTML = curChapters.map((c, i) => '<option value="' + i + '">' + (i+1) + '. ' + c.title + '</option>').join('');
   let startCh = 0, startRatio = 0;
   if(data.last_pos && data.last_pos.includes(':')){ const p = data.last_pos.split(':'); startCh = Math.min(curChapters.length - 1, Math.max(0, Number(p[0]) || 0)); startRatio = Number(p[1]) || 0; }
+  if(jump){ startCh = Math.min(curChapters.length - 1, Math.max(0, jump.ch)); startRatio = 0; }
   curCh = startCh; renderChapter(true, startRatio);
+  if(jump) ftsScrollToTerm(jump.term);
 }
 
 function renderChapter(resetScroll = true, scrollRatio = 0){
@@ -448,15 +686,98 @@ function closeReader(){ document.getElementById('reader').classList.remove('open
 let recallItems = [], recallIdx = 0, selectedQuote = '';
 let ttsPlaying = false, ttsPaused = false, ttsParaIdx = 0;
 
+// ---- OCR pentru PDF-uri scanate ----
+function showOCRBtn(show){ const b = document.getElementById('ocrBtn'); b.style.display = show ? '' : 'none'; b.disabled = false; b.textContent = '🔍 OCR Text'; }
+async function startOCR(){
+  const b = document.getElementById('ocrBtn'), id = curBookId;
+  const r = await fetch('/api/books/' + id + '/ocr', { method: 'POST' });
+  const j = await r.json();
+  if(!r.ok){ alert(j.error || 'OCR indisponibil'); return; }
+  b.disabled = true;
+  const poll = async () => {
+    if(curBookId !== id || !document.getElementById('reader').classList.contains('open')) return;
+    const s = await (await fetch('/api/books/' + id + '/ocr')).json();
+    if(s.state === 'running'){ b.textContent = '🔍 OCR ' + s.done + '/' + (s.total || '?'); setTimeout(poll, 1500); }
+    else if(s.state === 'done'){ b.textContent = '✅ OCR gata'; openReader(id); }
+    else { b.disabled = false; b.textContent = '🔍 OCR Text'; alert('OCR a eșuat: ' + (s.error || 'eroare necunoscută')); }
+  };
+  poll();
+}
+
+// ---- Audio server (edge-tts) cu fallback pe Web Speech ----
+let srvAvailable = false, srvVoices = [];
+const srvAudio = new Audio();
+let srvParas = [], srvIdx = 0, srvCache = new Map(), srvGen = 0;
+fetch('/api/tts/status').then(r => r.json()).then(j => { srvAvailable = !!j.available; srvVoices = j.voices || []; loadTTSVoices(); }).catch(() => {});
+function isSrvVoice(){ const v = document.getElementById('ttsVoice').value; return srvAvailable && v.startsWith('srv:'); }
+function srvFetch(i){
+  if(i >= srvParas.length) return null;
+  const voice = document.getElementById('ttsVoice').value.slice(4), key = voice + '|' + i;
+  if(!srvCache.has(key)){
+    srvCache.set(key, fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: srvParas[i].textContent, voice }) })
+      .then(r => { if(!r.ok) throw new Error('tts ' + r.status); return r.blob(); }).then(b => URL.createObjectURL(b)));
+  }
+  return srvCache.get(key);
+}
+function srvResetCache(){ srvCache.forEach(p => p.then(u => URL.revokeObjectURL(u)).catch(() => {})); srvCache.clear(); }
+function srvFallback(idx){
+  srvGen++; srvAudio.pause(); srvResetCache();
+  const sel = document.getElementById('ttsVoice');
+  const web = Array.from(sel.options).find(o => !o.value.startsWith('srv:'));
+  if(!web){ ttsStop(); document.getElementById('ttsStatus').textContent = 'Audio server indisponibil'; return; }
+  sel.value = web.value;
+  document.getElementById('ttsStatus').textContent = 'Server offline → voce browser';
+  ttsStartAtIdx(idx, srvParas);
+}
+async function srvPlay(idx){
+  const gen = ++srvGen;
+  if(idx >= srvParas.length){
+    if(typeof curCh !== 'undefined' && curCh + 1 < curChapters.length){
+      goChapter(curCh + 1);
+      setTimeout(() => { if(gen !== srvGen) return; srvParas = Array.from(document.querySelectorAll('#rScroll p, #rScroll h2, #rScroll h3')); srvResetCache(); srvPlay(0); }, 300);
+    } else { ttsStop(); document.getElementById('ttsStatus').textContent = 'Finalizat'; }
+    return;
+  }
+  srvIdx = idx; ttsPlaying = true; ttsPaused = false;
+  document.getElementById('ttsPlayBtn').textContent = '⏸ Pause';
+  document.getElementById('ttsStatus').textContent = 'Se încarcă...';
+  let url;
+  try { url = await srvFetch(idx); } catch(e){ if(gen === srvGen) srvFallback(idx); return; }
+  if(gen !== srvGen) return;
+  document.querySelectorAll('#rScroll .tts-active').forEach(x => x.classList.remove('tts-active'));
+  srvParas[idx].classList.add('tts-active');
+  srvParas[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('ttsStatus').textContent = 'Paragraf ' + (idx + 1) + ' / ' + srvParas.length;
+  srvAudio.src = url;
+  srvAudio.playbackRate = parseFloat(document.getElementById('ttsRate').value) || 1;
+  srvAudio.onended = () => { if(gen === srvGen && ttsPlaying) srvPlay(idx + 1); };
+  srvAudio.onerror = () => { if(gen === srvGen) srvFallback(idx); };
+  try { await srvAudio.play(); } catch(e){ if(gen === srvGen){ ttsPaused = true; document.getElementById('ttsPlayBtn').textContent = '▶ Resume'; } return; }
+  srvFetch(idx + 1) && srvFetch(idx + 1).catch(() => {});   // pre-fetch paragraful următor
+}
+function srvStart(idx){
+  srvParas = Array.from(document.querySelectorAll('#rScroll p, #rScroll h2, #rScroll h3'));
+  srvResetCache(); srvPlay(idx);
+}
+function ttsRestartHere(){
+  const el = document.querySelector('#rScroll .tts-active');
+  const paras = Array.from(document.querySelectorAll('#rScroll p, #rScroll h2, #rScroll h3'));
+  const i = Math.max(0, paras.indexOf(el));
+  srvGen++; srvAudio.pause(); if('speechSynthesis' in window) speechSynthesis.cancel();
+  ttsPlaying = false; ttsChunks = [];
+  if(isSrvVoice()) srvStart(i); else ttsStartAtIdx(i, paras);
+}
+
 function loadTTSVoices(){
   const sel = document.getElementById('ttsVoice');
-  if(!sel || !('speechSynthesis' in window)) return;
-  let voices = speechSynthesis.getVoices();
-  if(!voices.length) return;
+  if(!sel) return;
+  let voices = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
   const preferred = voices.filter(v => v.lang.startsWith('ro') || v.lang.startsWith('en'));
   if(preferred.length) voices = preferred;
+  if(!voices.length && !srvAvailable) return;
   const saved = localStorage.getItem('bv_voice') || '';
-  sel.innerHTML = voices.map(v => '<option value="'+v.name+'"'+(v.name===saved?' selected':'')+'>'+v.name+' ('+v.lang+')</option>').join('');
+  const srvOpts = srvAvailable ? srvVoices.map(v => '<option value="srv:'+v+'"'+(('srv:'+v)===saved?' selected':'')+'>☁️ '+v+'</option>').join('') : '';
+  sel.innerHTML = srvOpts + voices.map(v => '<option value="'+v.name+'"'+(v.name===saved?' selected':'')+'>'+v.name+' ('+v.lang+')</option>').join('');
   const sr = localStorage.getItem('bv_rate');
   if(sr) document.getElementById('ttsRate').value = sr;
 }
@@ -473,6 +794,7 @@ let ttsQueueEnd = 0;
 let ttsChunks = [];
 function ttsStop(){
   if('speechSynthesis' in window) speechSynthesis.cancel();
+  srvGen++; srvAudio.pause(); srvAudio.removeAttribute('src'); srvResetCache();
   ttsPlaying = false; ttsPaused = false; ttsParaIdx = 0; ttsQueueEnd = 0; ttsChunks = [];
   document.getElementById('ttsPlayBtn').textContent = '▶ Play';
   document.getElementById('ttsStatus').textContent = 'Oprit';
@@ -480,6 +802,12 @@ function ttsStop(){
 }
 
 function ttsPlayPause(){
+  if(isSrvVoice()){
+    if(ttsPlaying && !ttsPaused){ srvAudio.pause(); ttsPaused = true; document.getElementById('ttsPlayBtn').textContent = '▶ Resume'; document.getElementById('ttsStatus').textContent = 'Pauză'; }
+    else if(ttsPlaying && ttsPaused && srvAudio.src){ srvAudio.play(); ttsPaused = false; document.getElementById('ttsPlayBtn').textContent = '⏸ Pause'; }
+    else srvStart(0);
+    return;
+  }
   if(!('speechSynthesis' in window)){ alert('Browserul nu suportă citire audio.'); return; }
   if(ttsPlaying && !ttsPaused){
     speechSynthesis.pause();
@@ -557,6 +885,11 @@ function ttsStartAt(target){
   const paras = Array.from(document.querySelectorAll('#rScroll p, #rScroll h2, #rScroll h3'));
   const startIdx = paras.indexOf(target);
   if(startIdx === -1) return;
+  if(isSrvVoice()){ srvAudio.pause(); srvStart(startIdx); return; }
+  ttsStartAtIdx(startIdx, paras);
+}
+function ttsStartAtIdx(startIdx, paras){
+  if(!('speechSynthesis' in window)){ alert('Browserul nu suportă citire audio.'); return; }
   speechSynthesis.cancel();
   ttsChunks = [];
   paras.slice(startIdx).forEach((el, i) => {
@@ -575,8 +908,20 @@ function ttsStartAt(target){
   }, 120);
 }
 
+let sessSecs = 0, sessBook = null;
+function flushSession(){
+  if(sessSecs >= 5 && sessBook){ fetch('/api/reading-session', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({book_id:sessBook, duration_seconds:sessSecs}), keepalive:true}); }
+  sessSecs = 0;
+}
+setInterval(function(){
+  if(!document.getElementById('reader').classList.contains('open') || document.hidden || !curBookId){ return; }
+  if(sessBook !== curBookId){ flushSession(); sessBook = curBookId; }
+  if(++sessSecs >= 60) flushSession();
+}, 1000);
+window.addEventListener('pagehide', flushSession);
+
 const origCloseReader = closeReader;
-closeReader = function(){ ttsStop(); origCloseReader(); };
+closeReader = function(){ ttsStop(); flushSession(); origCloseReader(); };
 
 async function loadRecall(){
   recallItems = await (await fetch('/api/recall')).json();
@@ -610,7 +955,74 @@ document.addEventListener('selectionchange', () => {
   const bar = document.getElementById('hlBar');
   if(sel.length >= 6){ selectedQuote = sel; bar.classList.add('open'); }
   else { bar.classList.remove('open'); }
+  showDictPop(sel);
 });
+
+let hlColor = 'yellow';
+function setHlColor(c){ hlColor = c; document.querySelectorAll('#hlBar .hl-dot').forEach(b => b.classList.toggle('sel', b.dataset.c === c)); }
+
+/* ---- Dictionary / Translate pop-up ---- */
+let dictWord = '';
+function showDictPop(sel){
+  const pop = document.getElementById('dictPop');
+  const rng = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null;
+  const inText = rng && document.getElementById('rContent').contains(rng.commonAncestorContainer);
+  if(!inText || !sel || sel.length > 40 || /\s/.test(sel)){ pop.classList.remove('open'); return; }
+  dictWord = sel.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+  if(!dictWord){ pop.classList.remove('open'); return; }
+  const r = rng.getBoundingClientRect();
+  document.getElementById('dictRes').innerHTML = '';
+  document.getElementById('dictLang').value = localStorage.getItem('bv_dlang') || 'ro';
+  pop.classList.add('open');
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left)) + 'px';
+  pop.style.top = (r.top > 90 ? r.top - pop.offsetHeight - 8 : r.bottom + 8) + 'px';
+}
+async function fetchJson(url){ const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000); try{ const r = await fetch(url, {signal:c.signal}); if(!r.ok) return null; return await r.json(); }catch(e){ return null; }finally{ clearTimeout(t); } }
+async function dictLookup(mode){
+  const out = document.getElementById('dictRes'), lang = document.getElementById('dictLang').value, w = dictWord;
+  out.textContent = '…';
+  let html = '';
+  if(mode === 'translate'){
+    const j = await fetchJson('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(w) + '&langpair=Autodetect|' + lang);
+    const t = j && j.responseData && j.responseData.translatedText;
+    html = t ? '<b>' + esc(w) + '</b> → ' + esc(t) : 'Translation unavailable (offline or limit reached).';
+  } else {
+    if(lang === 'en' || lang === 'fr'){
+      const j = await fetchJson('https://api.dictionaryapi.dev/api/v2/entries/' + lang + '/' + encodeURIComponent(w.toLowerCase()));
+      if(Array.isArray(j) && j[0] && j[0].meanings){
+        html = j[0].meanings.slice(0, 3).map(m => '<i>' + esc(m.partOfSpeech || '') + '</i>: ' + esc(((m.definitions || [])[0] || {}).definition || '')).join('<br>');
+      }
+    }
+    if(!html){
+      const j = await fetchJson('https://' + lang + '.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(w));
+      if(j && j.extract) html = esc(j.extract.slice(0, 400)) + (j.extract.length > 400 ? '…' : '');
+    }
+    if(!html) html = 'No definition found. Try 🌐 Translate.';
+  }
+  out.innerHTML = html;
+}
+document.getElementById('dictPop').addEventListener('mousedown', e => { if(e.target.tagName !== 'SELECT') e.preventDefault(); });
+document.addEventListener('mousedown', e => { if(!e.target.closest('#dictPop')) document.getElementById('dictPop').classList.remove('open'); });
+
+/* ---- Multiple bookmarks ---- */
+function toggleBmPanel(){ const p = document.getElementById('bmPanel'); p.classList.toggle('open'); if(p.classList.contains('open')) loadBookmarks(); }
+async function loadBookmarks(){
+  const box = document.getElementById('bmList');
+  if(!curBookId){ box.innerHTML = '<small>Not available for temporary documents.</small>'; return; }
+  const list = await (await fetch('/api/bookmarks?book_id=' + curBookId)).json();
+  box.innerHTML = list.length ? list.map(b => '<div class="bm-item"><span onclick="gotoBookmark(' + b.chapter_index + ',' + b.scroll_position + ')">🔖 ' + esc(b.label) + ' <small style="color:var(--mut)">(ch. ' + (b.chapter_index + 1) + ', ' + Math.round(b.scroll_position * 100) + '%)</small></span><button onclick="delBookmark(' + b.id + ')" style="color:#dc2626;border:none;background:none;cursor:pointer;">✕</button></div>').join('') : '<small style="color:var(--mut)">No bookmarks yet.</small>';
+}
+async function addBookmark(){
+  if(!curBookId || rMode !== 'text') return;
+  const sc = document.getElementById('rScroll'), ratio = Math.min(1, Math.max(0, sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight)));
+  const lab = document.getElementById('bmLabel');
+  await fetch('/api/bookmarks', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({book_id:curBookId, chapter_index:curCh, scroll_position:ratio, label:lab.value})});
+  lab.value = ''; loadBookmarks();
+}
+function gotoBookmark(ch, ratio){
+  curCh = Math.min(curChapters.length - 1, ch); renderChapter(true, ratio); document.getElementById('bmPanel').classList.remove('open');
+}
+async function delBookmark(id){ await fetch('/api/bookmarks/' + id, {method:'DELETE'}); loadBookmarks(); }
 
 async function saveSelectionHighlight(){
   if(!curBookId || !selectedQuote) return;
@@ -618,7 +1030,7 @@ async function saveSelectionHighlight(){
   await fetch('/api/highlights', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ book_id: curBookId, quote: selectedQuote, note: note })
+    body: JSON.stringify({ book_id: curBookId, quote: selectedQuote, note: note, color: hlColor })
   });
   window.getSelection().removeAllRanges();
   document.getElementById('hlBar').classList.remove('open');
@@ -632,7 +1044,7 @@ openM = async function(id){
   const hls = await (await fetch('/api/highlights?book_id=' + id)).json();
   document.getElementById('hlCount').textContent = hls.length;
   document.getElementById('hlList').innerHTML = hls.length
-    ? hls.map(h => '<div class="hl-item">“' + h.quote + '”' + (h.note ? '<br><small><b>Note:</b> ' + h.note + '</small>' : '') + ' <button onclick="delHighlight(' + h.id + ',' + id + ')" style="color:#dc2626;border:none;background:none;cursor:pointer;font-size:0.75rem;">[Delete]</button></div>').join('')
+    ? hls.map(h => '<div class="hl-item" data-c="' + (h.color || 'yellow') + '">“' + h.quote + '”' + (h.note ? '<br><small><b>Note:</b> ' + h.note + '</small>' : '') + ' <button onclick="delHighlight(' + h.id + ',' + id + ')" style="color:#dc2626;border:none;background:none;cursor:pointer;font-size:0.75rem;">[Delete]</button></div>').join('')
     : '<small style="color:var(--mut);">No highlights yet. Select text while reading to save quotes.</small>';
 };
 
