@@ -915,8 +915,8 @@ def api_autofill(bid):
         if results and all(results[0].get(k) for k in ("synopsis", "year", "publisher", "cover_url")): break
     if not results:
         if net_fail:
-            return jsonify({"status": "offline", "error": "Nu există conexiune la internet (sau serviciile nu răspund)."}), 503
-        return jsonify({"status": "not_found", "error": "No results found pentru această carte."}), 404
+            return jsonify({"status": "offline", "error": "No internet connection (or services are unreachable)."}), 503
+        return jsonify({"status": "not_found", "error": "No results found for this book."}), 404
     merged = {k: next((r[k] for r in results if r.get(k)), "") for k in ("synopsis", "year", "publisher", "series")}
     cover = row["cover"]
     new_cover = False
@@ -1077,9 +1077,9 @@ def api_settings_smtp():
         user = str(d.get("smtp_user", "")).strip()
         kindle = str(d.get("kindle_email", "")).strip()
         if not port.isdigit() or not (1 <= int(port) <= 65535):
-            return jsonify({"error": "Portul SMTP trebuie să fie un număr între 1 și 65535."}), 400
+            return jsonify({"error": "SMTP port must be a number between 1 and 65535."}), 400
         if kindle and not EMAIL_RE.match(kindle):
-            return jsonify({"error": "Adresa Kindle / email destinație nu este validă."}), 400
+            return jsonify({"error": "Invalid Kindle / destination email address."}), 400
         if user and "@" in user and not EMAIL_RE.match(user):
             return jsonify({"error": "Utilizatorul SMTP (email expeditor) nu este valid."}), 400
         vals = {"smtp_host": host, "smtp_port": port, "smtp_user": user, "kindle_email": kindle}
@@ -1100,12 +1100,12 @@ def api_send_email(bid):
     d = request.get_json(silent=True) or {}
     with get_db() as conn:
         row = conn.execute("SELECT * FROM books WHERE id = ?", (bid,)).fetchone()
-    if not row: return jsonify({"error": "Cartea nu există."}), 404
+    if not row: return jsonify({"error": "Book not found."}), 404
     cfg = get_smtp_settings()
     to = str(d.get("to") or cfg["kindle_email"]).strip()
-    if not to: return jsonify({"error": "Nu ai setat adresa Kindle / email destinație (setări SMTP)."}), 400
-    if not EMAIL_RE.match(to): return jsonify({"error": f"Adresa de destinație „{to}” nu este validă."}), 400
-    if not cfg["smtp_host"]: return jsonify({"error": "Serverul SMTP nu este configurat (setări ✉️ Email)."}), 400
+    if not to: return jsonify({"error": "Kindle / destination email is not configured (SMTP settings)."}), 400
+    if not EMAIL_RE.match(to): return jsonify({"error": f"Destination address '{to}' is invalid."}), 400
+    if not cfg["smtp_host"]: return jsonify({"error": "SMTP server is not configured (Settings ✉️ Email)."}), 400
     port = int(cfg["smtp_port"]) if cfg["smtp_port"].isdigit() else 587
     sender = cfg["smtp_user"] if EMAIL_RE.match(cfg["smtp_user"] or "") else to
     formats = json.loads(row["formats"])
@@ -1114,11 +1114,11 @@ def api_send_email(bid):
     formats = [f for f in formats if (BASE_DIR / f["path"]).exists() and (not want or f["ext"] == want) and f["ext"] in prio]
     formats.sort(key=lambda f: prio[f["ext"]])
     if not formats:
-        return jsonify({"error": "Cartea nu are un fișier EPUB/PDF/MOBI pe disc" + (f" în formatul {want}." if want else ".")}), 404
+        return jsonify({"error": "Book has no EPUB/PDF/MOBI file on disk" + (f" in {want} format." if want else ".")}), 404
     fp = BASE_DIR / formats[0]["path"]
     size = fp.stat().st_size
     if size > MAX_ATTACH:
-        return jsonify({"error": f"Fișierul are {size // (1024 * 1024)} MB; limita pentru atașament este 25 MB."}), 413
+        return jsonify({"error": f"File size is {size // (1024 * 1024)} MB; attachment limit is 25 MB."}), 413
     msg = EmailMessage()
     msg["Subject"] = row["title"]
     msg["From"] = sender
@@ -1143,11 +1143,11 @@ def api_send_email(bid):
     except smtplib.SMTPAuthenticationError:
         return jsonify({"error": "Autentificare SMTP eșuată (utilizator/parolă greșite). Pentru Gmail folosește o „parolă de aplicație”."}), 502
     except smtplib.SMTPRecipientsRefused:
-        return jsonify({"error": "Adresa destinatarului a fost refuzată de server."}), 502
+        return jsonify({"error": "Recipient address was rejected by the server."}), 502
     except smtplib.SMTPException as e:
         return jsonify({"error": f"Eroare SMTP: {e}"}), 502
     except (socket.timeout, TimeoutError):
-        return jsonify({"error": "Serverul SMTP nu răspunde (timeout). Verifică host-ul și portul."}), 504
+        return jsonify({"error": "SMTP server timed out. Check host and port."}), 504
     except (socket.gaierror, ConnectionError, OSError, ssl.SSLError) as e:
         return jsonify({"error": f"Nu m-am putut conecta la serverul SMTP: {e}"}), 502
     return jsonify({"status": "ok", "sent_to": to, "format": formats[0]["ext"], "file": safe_name})
@@ -1200,18 +1200,18 @@ def api_backup_export():
 @app.route("/api/backup/import", methods=["POST"])
 def api_backup_import():
     f = request.files.get("file") or request.files.get("backup")
-    if not f or not f.filename: return jsonify({"error": "Nu ai selectat nicio arhivă .zip."}), 400
+    if not f or not f.filename: return jsonify({"error": "No .zip archive selected."}), 400
     tmpdir = Path(tempfile.mkdtemp(prefix="bv_import_"))
     try:
         zp = tmpdir / "in.zip"; f.save(zp)
         try:
             z = zipfile.ZipFile(zp)
         except zipfile.BadZipFile:
-            return jsonify({"error": "Fișierul nu este o arhivă .zip validă."}), 400
+            return jsonify({"error": "File is not a valid .zip archive."}), 400
         with z:
             names = z.namelist()
             if "library.db" not in names:
-                return jsonify({"error": "Arhiva nu conține library.db — nu este un backup BookVault."}), 400
+                return jsonify({"error": "Archive does not contain library.db — not a valid BookVault backup."}), 400
             newdb = tmpdir / "library.db"
             with z.open("library.db") as s, open(newdb, "wb") as o: shutil.copyfileobj(s, o)
             try:
@@ -1220,7 +1220,7 @@ def api_backup_import():
                 c.close()
             except sqlite3.DatabaseError:
                 ok = None
-            if not ok: return jsonify({"error": "library.db din arhivă este invalid (lipsește tabelul books)."}), 400
+            if not ok: return jsonify({"error": "library.db inside archive is invalid (missing books table)."}), 400
             cover_members = []
             for n in names:
                 parts = n.replace("\\", "/").split("/")

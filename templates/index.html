@@ -155,9 +155,9 @@
     <div class="h-actions">
       <button class="btn btn-p" onclick="document.getElementById('dz').classList.toggle('open')">+ <span class="btn-lbl">Upload</span></button>
       <button class="btn" onclick="document.getElementById('recallBox').classList.toggle('open')" title="Toggle Daily Recall">✨</button>
-      <button class="btn" onclick="openFts()" title="Căutare în textul tuturor cărților">🔍 <span class="btn-lbl">Full-Text Search</span></button>
+      <button class="btn" onclick="openFts()" title="Search full text across all books">🔍 <span class="btn-lbl">Full-Text Search</span></button>
       <button class="btn" onclick="runDeduplicate()" title="Curata dublurile">🧹 <span class="btn-lbl">Clean</span></button>
-      <button class="btn" onclick="openSettings()" title="Setări: Email/Kindle, Backup, Rețea">⚙️ <span class="btn-lbl">Settings</span></button>
+      <button class="btn" onclick="openSettings()" title="Settings: Email/Kindle, Backup, Network">⚙️ <span class="btn-lbl">Settings</span></button>
       <button class="btn" id="tBtn" onclick="toggleTheme()">Dark</button>
     </div>
   </header>
@@ -207,10 +207,10 @@
       <h3>🔍 Full-Text Search</h3><button class="btn" onclick="closeFts()">✕</button>
     </div>
     <div id="ftsIdx" style="font-size:0.8rem;color:var(--mut);">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;"><span id="ftsStatus">…</span><button class="btn" id="ftsIdxBtn" style="padding:2px 8px;font-size:0.75rem;" onclick="startFtsIndex()">Indexează</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;"><span id="ftsStatus">…</span><button class="btn" id="ftsIdxBtn" style="padding:2px 8px;font-size:0.75rem;" onclick="startFtsIndex()">Index</button></div>
       <div style="height:5px;background:var(--bg);border-radius:9px;margin-top:5px;"><div id="ftsBar" style="height:100%;width:0;background:#10b981;border-radius:9px;transition:width .3s;"></div></div>
     </div>
-    <input type="text" id="ftsQ" placeholder="Caută cuvânt, citat sau personaj în toate cărțile…" oninput="ftsDebounce()" style="width:100%;">
+    <input type="text" id="ftsQ" placeholder="Search word, quote, or character across all books..." oninput="ftsDebounce()" style="width:100%;">
     <div id="ftsRes" style="display:flex;flex-direction:column;gap:.5rem;"></div>
   </div>
 </div>
@@ -480,12 +480,12 @@ function openM(id){
 
 async function sendMail(){
   const id=document.getElementById('eId').value, btn=document.getElementById('mailBtn'), msg=document.getElementById('mailMsg');
-  btn.disabled=true; btn.textContent='⏳ Se trimite...'; msg.style.color=''; msg.textContent='';
+  btn.disabled=true; btn.textContent='⏳ Sending...'; msg.style.color=''; msg.textContent='';
   try{
     const r=await fetch('/api/books/'+id+'/send-email',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     const d=await r.json();
     msg.style.color=r.ok?'#059669':'#dc2626';
-    msg.textContent=r.ok?('Trimis ('+d.format+') către '+d.sent_to):(d.error||'Eroare la trimitere.');
+    msg.textContent=r.ok?('Sent ('+d.format+') to '+d.sent_to):(d.error||'Failed to send.');
   }catch(e){msg.style.color='#dc2626';msg.textContent='Nu s-a putut contacta serverul.';}
   finally{btn.disabled=false;btn.textContent='✉️ Send to Kindle';}
 }
@@ -497,7 +497,7 @@ async function openSettings(){
     document.getElementById('netInfo').innerHTML='PC: '+esc(n.local_url)+'<br>Phone / tablet: <b>'+esc(n.lan_url)+'</b>';
     const s=await (await fetch('/api/settings/smtp')).json();
     smHost.value=s.smtp_host||''; smPort.value=s.smtp_port||''; smUser.value=s.smtp_user||''; smKindle.value=s.kindle_email||'';
-    smPass.value=''; smPass.placeholder=s.has_pass?'(salvată — lasă gol pentru a o păstra)':'';
+    smPass.value=''; smPass.placeholder=s.has_pass?'(saved — leave blank to keep current)':'';
   }catch(e){}
 }
 async function saveSmtp(){
@@ -514,7 +514,7 @@ async function importBackup(inp){
   try{
     const r=await fetch('/api/backup/import',{method:'POST',body:fd}); const d=await r.json();
     m.style.color=r.ok?'#059669':'#dc2626';
-    m.textContent=r.ok?('Restaurat. Coperți: '+d.covers_restored+(d.safety_backup?' · backup vechi: '+d.safety_backup:'')):(d.error||'Eroare la import.');
+    m.textContent=r.ok?('Restored. Covers: '+d.covers_restored+(d.safety_backup?' · backup vechi: '+d.safety_backup:'')):(d.error||'Eroare la import.');
     if(r.ok) load();
   }catch(e){m.style.color='#dc2626';m.textContent='Nu s-a putut contacta serverul.';}
   inp.value='';
@@ -531,9 +531,9 @@ async function autoFill(){
     document.getElementById('eSynopsis').value=d.synopsis||''; document.getElementById('ePublisher').value=d.publisher||'';
     document.getElementById('ePublished_year').value=d.published_year||''; document.getElementById('eSeries').value=d.series||'';
     if(d.cover_updated){const p=document.getElementById('eCoverPrev');p.src='/'+d.cover+'?t='+Date.now();p.style.display='block';}
-    msg.style.color='#059669'; msg.textContent='Metadate completate'+(d.cover_updated?' + copertă HD.':' (fără copertă HD nouă).');
+    msg.style.color='#059669'; msg.textContent='Metadata updated'+(d.cover_updated?' + HD cover.':' (no HD cover nouă).');
     load();
-  }catch(e){msg.style.color='#dc2626';msg.textContent='Nu s-a putut contacta serverul / nu există internet.';}
+  }catch(e){msg.style.color='#dc2626';msg.textContent='Could not reach server / no internet connection.';}
   finally{btn.disabled=false;btn.textContent='✨ Auto-Fill Metadata';}
 }
 
@@ -601,8 +601,8 @@ async function ftsRefresh(){
   const running = s.state === 'running', st = document.getElementById('ftsStatus'), btn = document.getElementById('ftsIdxBtn');
   const pct = running ? (s.total ? Math.round(s.done / s.total * 100) : 0) : (s.books_total ? Math.round(s.books_indexed / s.books_total * 100) : 100);
   document.getElementById('ftsBar').style.width = pct + '%';
-  st.textContent = running ? 'Indexare: ' + s.done + '/' + s.total + (s.current ? ' — ' + s.current : '') : s.books_indexed + '/' + s.books_total + ' cărți indexate' + (s.errors ? ' (' + s.errors + ' erori)' : '');
-  btn.style.display = running || !s.pending ? 'none' : ''; btn.textContent = 'Indexează ' + s.pending + ' cărți';
+  st.textContent = running ? 'Indexare: ' + s.done + '/' + s.total + (s.current ? ' — ' + s.current : '') : s.books_indexed + '/' + s.books_total + ' books indexed' + (s.errors ? ' (' + s.errors + ' erori)' : '');
+  btn.style.display = running || !s.pending ? 'none' : ''; btn.textContent = 'Index ' + s.pending + ' books';
   if(running && !ftsPoll) ftsPoll = setInterval(ftsRefresh, 1000);
   if(!running && ftsPoll){ clearInterval(ftsPoll); ftsPoll = null; ftsSearch(); }
 }
@@ -612,8 +612,8 @@ async function ftsSearch(){
   const q = document.getElementById('ftsQ').value.trim(), box = document.getElementById('ftsRes');
   if(!q){ box.innerHTML = ''; return; }
   const r = await (await fetch('/api/fts/search?q=' + encodeURIComponent(q))).json();
-  if(!Array.isArray(r)){ box.innerHTML = '<small>Interogare invalidă.</small>'; return; }
-  if(!r.length){ box.innerHTML = '<small style="color:var(--mut)">Niciun rezultat.</small>'; return; }
+  if(!Array.isArray(r)){ box.innerHTML = '<small>Invalid query.</small>'; return; }
+  if(!r.length){ box.innerHTML = '<small style="color:var(--mut)">No results.</small>'; return; }
   const groups = new Map(); r.forEach(x => { if(!groups.has(x.book_id)) groups.set(x.book_id, []); groups.get(x.book_id).push(x); });
   box.innerHTML = [...groups.values()].map(g => '<div style="border:1px solid var(--brd);border-radius:8px;padding:.5rem .7rem;"><b>' + esc(g[0].title) + '</b> <small style="color:var(--mut)">— ' + esc(g[0].author) + '</small>' +
     g.map(x => '<div style="cursor:pointer;margin-top:.4rem;font-size:.85rem;" onclick="ftsOpen(' + x.book_id + ',' + x.chapter_index + ')"><small style="color:var(--acc)">' + esc(x.chapter_title) + '</small><br>' +
@@ -699,7 +699,7 @@ async function startOCR(){
     const s = await (await fetch('/api/books/' + id + '/ocr')).json();
     if(s.state === 'running'){ b.textContent = '🔍 OCR ' + s.done + '/' + (s.total || '?'); setTimeout(poll, 1500); }
     else if(s.state === 'done'){ b.textContent = '✅ OCR gata'; openReader(id); }
-    else { b.disabled = false; b.textContent = '🔍 OCR Text'; alert('OCR a eșuat: ' + (s.error || 'eroare necunoscută')); }
+    else { b.disabled = false; b.textContent = '🔍 OCR Text'; alert('OCR failed: ' + (s.error || 'error necunoscută')); }
   };
   poll();
 }
@@ -740,7 +740,7 @@ async function srvPlay(idx){
   }
   srvIdx = idx; ttsPlaying = true; ttsPaused = false;
   document.getElementById('ttsPlayBtn').textContent = '⏸ Pause';
-  document.getElementById('ttsStatus').textContent = 'Se încarcă...';
+  document.getElementById('ttsStatus').textContent = 'Loading...';
   let url;
   try { url = await srvFetch(idx); } catch(e){ if(gen === srvGen) srvFallback(idx); return; }
   if(gen !== srvGen) return;
@@ -803,24 +803,24 @@ function ttsStop(){
 
 function ttsPlayPause(){
   if(isSrvVoice()){
-    if(ttsPlaying && !ttsPaused){ srvAudio.pause(); ttsPaused = true; document.getElementById('ttsPlayBtn').textContent = '▶ Resume'; document.getElementById('ttsStatus').textContent = 'Pauză'; }
+    if(ttsPlaying && !ttsPaused){ srvAudio.pause(); ttsPaused = true; document.getElementById('ttsPlayBtn').textContent = '▶ Resume'; document.getElementById('ttsStatus').textContent = 'Pause'; }
     else if(ttsPlaying && ttsPaused && srvAudio.src){ srvAudio.play(); ttsPaused = false; document.getElementById('ttsPlayBtn').textContent = '⏸ Pause'; }
     else srvStart(0);
     return;
   }
-  if(!('speechSynthesis' in window)){ alert('Browserul nu suportă citire audio.'); return; }
+  if(!('speechSynthesis' in window)){ alert('Your browser does not support text-to-speech.'); return; }
   if(ttsPlaying && !ttsPaused){
     speechSynthesis.pause();
     ttsPaused = true;
     document.getElementById('ttsPlayBtn').textContent = '▶ Resume';
-    document.getElementById('ttsStatus').textContent = 'Pauză';
+    document.getElementById('ttsStatus').textContent = 'Pause';
     return;
   }
   if(ttsPlaying && ttsPaused){
     speechSynthesis.resume();
     ttsPaused = false;
     document.getElementById('ttsPlayBtn').textContent = '⏸ Pause';
-    document.getElementById('ttsStatus').textContent = 'Citește...';
+    document.getElementById('ttsStatus').textContent = 'Reading...';
     return;
   }
   ttsPlaying = true; ttsPaused = false;
@@ -889,7 +889,7 @@ function ttsStartAt(target){
   ttsStartAtIdx(startIdx, paras);
 }
 function ttsStartAtIdx(startIdx, paras){
-  if(!('speechSynthesis' in window)){ alert('Browserul nu suportă citire audio.'); return; }
+  if(!('speechSynthesis' in window)){ alert('Your browser does not support text-to-speech.'); return; }
   speechSynthesis.cancel();
   ttsChunks = [];
   paras.slice(startIdx).forEach((el, i) => {
